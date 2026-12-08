@@ -13,8 +13,14 @@ import { adminRouter } from './server/routes/admin.ts';
 import { verifyMercadoPagoWebhook, getMercadoPagoPayment, getGatewayStatus } from './server/services/paymentGateway.ts';
 
 export function createApp() {
-  initSchema();
-  runSeeds();
+  if(process.env.NODE_ENV==='production'){
+    if(process.env.PRODUCTION_DATA_VERIFIED!=='true'||!process.env.DB_PATH?.trim()){
+      throw new Error('Produção bloqueada: configure DB_PATH persistente e revise os dados comerciais e usuários antes de definir PRODUCTION_DATA_VERIFIED=true.');
+    }
+    initSchema();
+    const owner=db.prepare("SELECT COUNT(*) AS n FROM users WHERE active=1 AND role IN ('proprietario','admin')").get() as {n:number};
+    if(!owner.n)throw new Error('Produção bloqueada: inicialize uma base comercial revisada com administrador autorizado.');
+  }else{initSchema();runSeeds();}
 
   const app = express();
   app.set('trust proxy', 1);

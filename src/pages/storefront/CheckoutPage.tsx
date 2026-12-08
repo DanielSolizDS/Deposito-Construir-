@@ -58,6 +58,8 @@ export function CheckoutPage({
 
   // Etapa 4: Pagamento
   const [paymentMethod, setPaymentMethod] = useState<'pix' | 'cartao' | 'boleto' | 'retirada'>('pix');
+  const onlineAvailable=settings.online_payment_available===true;
+  const testMode=settings.checkout_mode!=='production';
   const [installments, setInstallments] = useState(1);
 
   const [submitting, setSubmitting] = useState(false);
@@ -217,7 +219,7 @@ export function CheckoutPage({
   const handleFinishOrder = async (e: React.FormEvent) => {
     e.preventDefault();
     setFormErr('');
-
+    if(paymentMethod!=='retirada'&&!onlineAvailable){setFormErr('O pagamento online está indisponível. Nenhuma cobrança será emitida.');return;}
     setSubmitting(true);
     try {
       const res = await apiFetch<{
@@ -355,16 +357,6 @@ export function CheckoutPage({
                   <Copy className="w-3.5 h-3.5" /> {copiedPix ? 'Copiado!' : 'Copiar'}
                 </button>
               </div>
-              {false && (
-                <button
-                  type="button"
-                  disabled={confirmingSandbox}
-                  onClick={handleSandboxConfirmPix}
-                  className="w-full h-11 rounded-[8px] bg-[var(--cor-sucesso)] hover:bg-[#1B8A49] text-white text-sm font-semibold cursor-pointer"
-                >
-                  {confirmingSandbox ? 'Confirmando...' : 'Simular Confirmação de PIX (Ambiente Sandbox)'}
-                </button>
-              )}
             </div>
           )}
 
@@ -730,6 +722,7 @@ export function CheckoutPage({
             {step === 4 && (
               <form onSubmit={handleFinishOrder} className="bg-[var(--cor-branco)] border border-[var(--cor-borda)] rounded-[8px] p-6 space-y-5">
                 <h2 className="text-lg font-bold">Forma de pagamento</h2>
+                {testMode?<p className="p-3 rounded-lg bg-amber-50 text-amber-900 text-xs font-semibold">Ambiente de teste. Não informe dados bancários reais nem faça pagamentos.</p>:!onlineAvailable?<p className="p-3 rounded-lg bg-red-50 text-red-900 text-xs font-semibold">Pagamento online temporariamente indisponível.</p>:<p className="text-xs text-[var(--cor-texto-suave)]">Pagamento processado pelo Mercado Pago. O pedido só será liberado após a confirmação.</p>}
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                   {[
                     { id: 'pix', label: `PIX (-${pixDiscountPct}%)`, icon: QrCode },

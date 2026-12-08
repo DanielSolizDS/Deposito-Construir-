@@ -131,6 +131,7 @@ ordersRouter.post('/', async (req: AuthRequest, res) => {
         if (!prod) {
           throw new Error('Um dos produtos selecionados não está mais disponível.');
         }
+        if(prod.allow_fraction && (qty < (prod.unit==='m³'?0.5:0.1) || Math.abs(qty*100-Math.round(qty*100))>1e-6))throw new Error(`Quantidade fracionada inválida para ${prod.name}.`);
         if (!prod.allow_fraction && !Number.isInteger(qty)) {
           throw new Error(`O produto "${prod.name}" é vendido apenas em quantidades inteiras.`);
         }
@@ -198,7 +199,7 @@ ordersRouter.post('/', async (req: AuthRequest, res) => {
               ? Math.round((eligible * coupon.value) / 100)
               : Math.min(eligible, Math.round(coupon.value));
           appliedCoupon = coupon.code;
-          db.prepare('UPDATE coupons SET used_count = used_count + 1 WHERE id = ?').run(coupon.id);
+          // Consumo do cupom é confirmado somente na transação que grava o pedido.
         }
       }
 
@@ -318,6 +319,7 @@ ordersRouter.post('/', async (req: AuthRequest, res) => {
         }
       }
 
+      if(prepared.appliedCoupon){const used=db.prepare('UPDATE coupons SET used_count=used_count+1 WHERE upper(code)=upper(?) AND used_count<max_uses AND active=1').run(prepared.appliedCoupon);if(used.changes!==1)throw new Error('Cupom esgotado. Revise o pedido.');}
       const ordRes = db
         .prepare(
           `INSERT INTO orders (
@@ -575,6 +577,7 @@ ordersRouter.post('/:id/cancel', requireAuth, (req: AuthRequest, res) => {
         order_number: string;
         user_id: number | null;
         status: string;
+        gateway_provider: string;
         stock_deducted: number;
         history_json: string;
       }
@@ -593,6 +596,9 @@ ordersRouter.post('/:id/cancel', requireAuth, (req: AuthRequest, res) => {
   if (ord.status === 'cancelado') {
     res.status(400).json({ error: 'Pedido já está cancelado.' });
     return;
+  }
+  if(ord.gateway_provider==='mercadopago'){
+    res.status(409).json({error:'Cancelamento de cobrança real exige conciliação e estorno confirmado no Mercado Pago. Contate o responsável financeiro.'});return;
   }
   if (!isStaff && ['enviado', 'entregue'].includes(ord.status)) {
     res.status(400).json({ error: 'Pedidos já enviados ou entregues só podem ser cancelados pelo gerente/administrador.' });
