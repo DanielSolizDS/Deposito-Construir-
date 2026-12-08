@@ -17,15 +17,14 @@ const items=[
 const $=s=>document.querySelector(s);
 const imageRoot='../src/assets/images/';
 const wa='https://wa.me/5511912848698';
-let filter='all', query='', onlyFavorites=false;
+let filter='all', query='', onlyFavorites=false, page=1; const pageSize=8;
 const fav=new Set(), cart=new Map();
 const norm=s=>String(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
 const node=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e};
-function setFilter(next='all',search=''){filter=next;query=search;onlyFavorites=false;$('#favorites').setAttribute('aria-pressed','false');$('#search').value=search;document.querySelectorAll('[data-filter]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.filter===filter)));render();}
+function setFilter(next='all',search=''){filter=next;query=search;onlyFavorites=false;page=1;$('#favorites').setAttribute('aria-pressed','false');$('#search').value=search;document.querySelectorAll('[data-filter]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.filter===filter)));render();}
 function render(){
- const host=$('#cards');host.replaceChildren();let count=0;
- items.forEach(([name,unit,cat,image,calc],i)=>{
-  if(filter!=='all'&&filter!==cat||query&&!norm(name+' '+unit).includes(norm(query))||onlyFavorites&&!fav.has(i))return;
+ const host=$('#cards');host.replaceChildren();let count=0; const visible=items.map((item,i)=>({item,i})).filter(({item:[name,unit,cat],i})=>(filter==='all'||filter===cat)&&(!query||norm(name+' '+unit).includes(norm(query)))&&(!onlyFavorites||fav.has(i))); const pages=Math.max(1,Math.ceil(visible.length/pageSize));page=Math.min(Math.max(page,1),pages);
+ visible.slice((page-1)*pageSize,page*pageSize).forEach(({item:[name,unit,cat,image,calc],i})=>{
   count++;const card=node('article','card');const img=node('img');img.src=imageRoot+image;img.alt=name;img.loading='lazy';
   const f=node('button','fav',fav.has(i)?'♥':'♡');f.type='button';f.setAttribute('aria-label','Favoritar '+name);f.setAttribute('aria-pressed',String(fav.has(i)));f.onclick=()=>{fav.has(i)?fav.delete(i):fav.add(i);render()};
   const body=node('div','card-body');body.append(node('h3','',name),node('p','',unit),node('p','','Preço sob consulta'));
@@ -33,14 +32,14 @@ function render(){
   const row=node('div','quantity-row');const q=node('input');q.type='number';q.min='0.01';q.step='any';q.value='1';q.setAttribute('aria-label','Quantidade de '+name);
   const add=node('button','primary','Orçar');add.onclick=()=>{const n=Number(q.value);if(!q.checkValidity()||!Number.isFinite(n)||n<=0){q.reportValidity();return}const current=cart.get(i)||0;cart.set(i,Math.round((current+n)*100)/100);$('#cart-count').textContent=cart.size;showDialog('cart')};row.append(q,add);body.append(row);card.append(img,f,body);host.append(card);
  });
- $('#result-count').textContent=count+' categorias encontradas';if(!count)host.append(node('p','empty','Nenhum material encontrado. Altere a busca ou o filtro.'));
+ $('#result-count').textContent=visible.length+' categorias encontradas'+(visible.length?' · Página '+page+' de '+pages:'');if(!count)host.append(node('p','empty','Nenhum material encontrado. Altere a busca ou o filtro.'));const pagination=$('#pagination');pagination.replaceChildren();if(pages>1){for(let p=1;p<=pages;p++){const b=node('button','',String(p));b.type='button';b.setAttribute('aria-label','Página '+p);if(p===page)b.setAttribute('aria-current','page');b.onclick=()=>{page=p;render();$('#materiais').scrollIntoView({block:'start'})};pagination.append(b)}}
 }
 const menu=$('#category-menu'),departments=$('#departments');
 items.forEach(([name,unit,cat,image],i)=>{const b=node('button','',name);b.onclick=()=>{setFilter('all',name);$('.categories-menu').open=false;location.hash='materiais'};menu.append(b);
  const d=node('button','dept');const im=node('img');im.src=imageRoot+image;im.alt='';im.loading='lazy';d.append(im,node('span','',name));d.onclick=()=>{setFilter('all',name);location.hash='materiais'};departments.append(d)});
 document.querySelectorAll('[data-filter]').forEach(b=>b.onclick=()=>setFilter(b.dataset.filter));document.querySelectorAll('[data-reset]').forEach(a=>a.addEventListener('click',()=>setFilter()));
 $('#search-form').addEventListener('submit',e=>{e.preventDefault();setFilter('all',$('#search').value.trim());location.hash='materiais'});
-$('#favorites').onclick=()=>{filter='all';query='';$('#search').value='';onlyFavorites=!onlyFavorites;$('#favorites').setAttribute('aria-pressed',String(onlyFavorites));render();location.hash='materiais'};
+$('#favorites').onclick=()=>{filter='all';query='';$('#search').value='';onlyFavorites=!onlyFavorites;page=1;document.querySelectorAll('[data-filter]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.filter==='all')));$('#favorites').setAttribute('aria-pressed',String(onlyFavorites));render();location.hash='materiais'};
 const slides=[['hero_brand_showcase_1795455254099.jpg','Construir — Sua obra, nossa solução.'],['media_1795455314459_92dbd826.jpg','Materiais de construção'],['media_1795455314499_111348ec.jpg','Produtos para sua obra']];let slide=0;
 function move(delta){slide=(slide+delta+slides.length)%slides.length;$('#banner-image').src=imageRoot+slides[slide][0];$('#banner-image').alt=slides[slide][1]}
 $('#prev-banner').onclick=()=>move(-1);$('#next-banner').onclick=()=>move(1);
@@ -50,3 +49,11 @@ function showDialog(type){const modal=$('#modal'),body=$('#modal-content');body.
 document.querySelectorAll('[data-dialog]').forEach(b=>b.onclick=()=>showDialog(b.dataset.dialog));$('#close-modal').onclick=()=>$('#modal').close();render();
 function calculate(type,values){const l=Number(values.length),w=Number(values.width),d=Number(values.depth),r=Number(values.runs),extra=Number(values.waste);if(!Number.isFinite(l)||l<=0||!Number.isFinite(extra)||extra<0||extra>100)return NaN;let base;if(type==='volume')base=w>0&&d>0?l*w*d/100:NaN;else if(type==='area')base=w>0?l*w:NaN;else if(type==='linear')base=Number.isInteger(r)&&r>0?l*r:NaN;else return NaN;return base*(1+extra/100)}
 document.querySelectorAll('[data-calc]').forEach(form=>{const type=form.dataset.calc;form.id='calc-'+type;const update=()=>{const result=calculate(type,Object.fromEntries(new FormData(form)));const unit={volume:'m³',area:'m²',linear:'m'}[type];form.querySelector('output').textContent=Number.isFinite(result)?new Intl.NumberFormat('pt-BR',{maximumFractionDigits:3}).format(result)+' '+unit:'Informe medidas válidas.'};form.addEventListener('submit',e=>{e.preventDefault();update()});form.addEventListener('input',update);update()});
+
+const routes=['inicio','materiais','orcamento','calculadora','ofertas','sobre','contato'];
+function listLines(){return Array.from(cart,([i,q])=>items[i][0]+' — '+new Intl.NumberFormat('pt-BR',{maximumFractionDigits:2}).format(q)+' ('+items[i][1]+')');}
+function updateQuoteSummary(){const lines=listLines();$('#quote-list-summary').textContent=lines.length?'Materiais adicionados: '+lines.join('; '):'Nenhum material adicionado pelo catálogo. Você também pode informar os materiais acima.';$('#quote-send').hidden=true;$('#quote-send').removeAttribute('href');}
+function route(){const hash=location.hash.slice(1);const target=hash.startsWith('calc-')?'calculadora':hash==='departamentos'?'materiais':routes.includes(hash)?hash:'inicio';document.querySelectorAll('[data-view]').forEach(v=>v.hidden=v.dataset.view!==target);document.body.dataset.route=target;document.querySelectorAll('.nav-row>a').forEach(a=>{if(a.getAttribute('href')==='#'+target)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});if(target==='orcamento')updateQuoteSummary();if(hash.startsWith('calc-')){const el=document.getElementById(hash);if(el)el.scrollIntoView({block:'start'});else window.scrollTo(0,0);}else window.scrollTo(0,0);}
+window.addEventListener('hashchange',route);route();
+$('#quote-form').addEventListener('input',()=>{$('#quote-send').hidden=true;$('#quote-send').removeAttribute('href');$('#quote-error').textContent=''});
+$('#quote-form').addEventListener('submit',e=>{e.preventDefault();const f=Object.fromEntries(new FormData(e.currentTarget));const lines=listLines();const text=String(f.materials||'').trim();if(!String(f.name||'').trim()||(!text&&!lines.length)){$('#quote-error').textContent='Informe seu nome e pelo menos um material ou adicione itens no catálogo.';return}$('#quote-error').textContent='';const message=['Olá! Gostaria de um orçamento.','Nome: '+String(f.name).trim(),'Recebimento: '+f.delivery,f.location?'CEP/bairro: '+f.location:'',text?'Materiais informados: '+text:'',lines.length?'Lista do catálogo:\n'+lines.join('\n'):''].filter(Boolean).join('\n');const a=$('#quote-send');a.href=wa+'?text='+encodeURIComponent(message);a.hidden=false;a.focus();});
