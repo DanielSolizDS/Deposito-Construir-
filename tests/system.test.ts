@@ -48,7 +48,7 @@ async function api(
 }
 
 before(async () => {
-  fs.copyFileSync(srcDb, tmpDb);
+  // Use a clean temporary database; createApp initializes the schema and seed data.
   if (fs.existsSync(quotesUploadDir)) {
     filesBeforeQuotes = new Set(fs.readdirSync(quotesUploadDir));
   }
