@@ -15,7 +15,7 @@ export function releaseExpiredOrders(): void {
   const nowIso = new Date().toISOString();
   const expired = db
     .prepare(
-      "SELECT id, order_number, history_json FROM orders WHERE status = 'aguardando_pagamento' AND payment_status = 'pendente' AND expires_at IS NOT NULL AND expires_at < ?"
+      "SELECT id, order_number, history_json FROM orders WHERE status = 'aguardando_pagamento' AND payment_status = 'pendente' AND expires_at IS NOT NULL AND expires_at < ? AND COALESCE(gateway_provider,'sandbox') = 'sandbox' AND payment_method != 'retirada'"
     )
     .all(nowIso) as Array<{ id: number; order_number: string; history_json: string }>;
 
@@ -56,7 +56,10 @@ ordersRouter.post('/', async (req: AuthRequest, res) => {
     }
   }
 
-  const items = Array.isArray(req.body?.items) ? req.body.items : [];
+  const rawItems = Array.isArray(req.body?.items) ? req.body.items : [];
+  const totals = new Map<number,number>();
+  for(const item of rawItems){const id=Number(item?.product_id),qty=Number(item?.qty);if(!Number.isSafeInteger(id)||id<=0||!Number.isFinite(qty)||qty<=0||qty>999999){res.status(400).json({error:'Item ou quantidade inválida.'});return;}totals.set(id,(totals.get(id)||0)+qty);}
+  const items=Array.from(totals,([product_id,qty])=>({product_id,qty}));
   const customerName = String(req.body?.customer_name || '').trim();
   const customerDoc = String(req.body?.customer_document || '').trim();
   const customerPhone = String(req.body?.customer_phone || '').trim();
@@ -106,7 +109,7 @@ ordersRouter.post('/', async (req: AuthRequest, res) => {
           throw new Error('Quantidade inválida no carrinho.');
         }
 
-        const prod = db.prepare('SELECT * FROM products WHERE id = ? AND active = 1').get(pid) as
+        const prod = db.prepare('SELECT * FROM products WHERE id = ? AND active = 1 AND sell_online = 1').get(pid) as
           | {
               id: number;
               category_id: number;
@@ -253,8 +256,7 @@ ordersRouter.post('/', async (req: AuthRequest, res) => {
         }
       }
 
-      const maxRow = db.prepare('SELECT COALESCE(MAX(id), 0) as m FROM orders').get() as { m: number };
-      const orderNumber = `DC-${2026001 + maxRow.m + 1}`;
+      const orderNumber = 'DC-' + crypto.randomBytes(8).toString('hex').toUpperCase();
       const lookupToken = crypto.randomBytes(16).toString('hex');
 
       return {
@@ -292,7 +294,7 @@ ordersRouter.post('/', async (req: AuthRequest, res) => {
       | undefined;
     const expMins = expiryMinutesSetting ? Number(JSON.parse(expiryMinutesSetting.value_json)) : 60;
     const expiresAt =
-      paymentStatus === 'pendente' ? charge.expiresAt || new Date(Date.now() + expMins * 60000).toISOString() : null;
+      paymentStatus === 'pendente' && paymentMethod !== 'retirada' ? charge.expiresAt || (charge.isSandbox ? new Date(Date.now() + expMins * 60000).toISOString() : null) : null;
 
     const history = [
       {
@@ -665,6 +667,8 @@ ordersRouter.patch(
           customer_email: string;
           total_cents: number;
           status: string;
+          payment_status: string;
+          payment_method: string;
           stock_deducted: number;
           history_json: string;
         }
@@ -678,6 +682,10 @@ ordersRouter.patch(
       return;
     }
 
+    if(getGatewayStatus().mode==='production' && ord.payment_method!=='retirada' && ord.payment_status!=='aprovado' && newStatus!=='aguardando_pagamento'){
+      res.status(409).json({error:'Aguarde a confirmação do pagamento pelo gateway antes de avançar o pedido.'});return;
+    }
+    if(ord.payment_status==='aprovado' && newStatus==='aguardando_pagamento'){res.status(409).json({error:'Pedido pago não pode voltar a aguardando pagamento.'});return;}
     db.transaction(() => {
       let deducted = ord.stock_deducted;
       // Ao sair para entrega, ficar pronto para retirada ou ser entregue, baixa física definitiva do estoque

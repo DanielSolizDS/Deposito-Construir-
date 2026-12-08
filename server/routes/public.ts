@@ -5,6 +5,7 @@ import crypto from 'crypto';
 import { db } from '../db.ts';
 import { type AuthRequest, checkRateLimit, getEffectivePriceCents } from '../auth.ts';
 import { dispatchNotification } from '../services/notificationService.ts';
+import { getGatewayStatus, onlinePaymentAvailable } from '../services/paymentGateway.ts';
 
 export const publicRouter = Router();
 
@@ -120,6 +121,8 @@ publicRouter.get('/bootstrap', (_req, res) => {
       settings[row.key] = JSON.parse(row.value_json);
     }
   }
+  settings.checkout_mode=getGatewayStatus().mode;
+  settings.online_payment_available=onlinePaymentAvailable();
   res.json({ categories, brands, banners, settings });
 });
 

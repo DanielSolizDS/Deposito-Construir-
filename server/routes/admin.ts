@@ -34,21 +34,21 @@ adminRouter.get('/dashboard', (req: AuthRequest, res) => {
   const yearStr = todayStr.slice(0, 4);
 
   const onlineToday = db
-    .prepare("SELECT COALESCE(SUM(total_cents), 0) as s, COUNT(*) as c FROM orders WHERE status != 'cancelado' AND substr(created_at, 1, 10) = ?")
+    .prepare("SELECT COALESCE(SUM(total_cents), 0) as s, COUNT(*) as c FROM orders WHERE status != 'cancelado' AND payment_status = 'aprovado' AND substr(created_at, 1, 10) = ?")
     .get(todayStr) as { s: number; c: number };
   const pdvToday = db
     .prepare("SELECT COALESCE(SUM(total_cents), 0) as s, COUNT(*) as c FROM pdv_sales WHERE status = 'concluida' AND substr(created_at, 1, 10) = ?")
     .get(todayStr) as { s: number; c: number };
 
   const onlineMonth = db
-    .prepare("SELECT COALESCE(SUM(total_cents), 0) as s, COUNT(*) as c FROM orders WHERE status != 'cancelado' AND substr(created_at, 1, 7) = ?")
+    .prepare("SELECT COALESCE(SUM(total_cents), 0) as s, COUNT(*) as c FROM orders WHERE status != 'cancelado' AND payment_status = 'aprovado' AND substr(created_at, 1, 7) = ?")
     .get(monthStr) as { s: number; c: number };
   const pdvMonth = db
     .prepare("SELECT COALESCE(SUM(total_cents), 0) as s, COUNT(*) as c FROM pdv_sales WHERE status = 'concluida' AND substr(created_at, 1, 7) = ?")
     .get(monthStr) as { s: number; c: number };
 
   const onlineYear = db
-    .prepare("SELECT COALESCE(SUM(total_cents), 0) as s FROM orders WHERE status != 'cancelado' AND substr(created_at, 1, 4) = ?")
+    .prepare("SELECT COALESCE(SUM(total_cents), 0) as s FROM orders WHERE status != 'cancelado' AND payment_status = 'aprovado' AND substr(created_at, 1, 4) = ?")
     .get(yearStr) as { s: number };
   const pdvYear = db
     .prepare("SELECT COALESCE(SUM(total_cents), 0) as s FROM pdv_sales WHERE status = 'concluida' AND substr(created_at, 1, 4) = ?")
@@ -90,7 +90,7 @@ adminRouter.get('/dashboard', (req: AuthRequest, res) => {
   }
   const startPeriod = new Date(Date.now() - (periodDays - 1) * 86400000).toISOString().slice(0, 10);
   const onlineRows = db
-    .prepare("SELECT substr(created_at, 1, 10) as d, SUM(total_cents) as s FROM orders WHERE status != 'cancelado' AND substr(created_at, 1, 10) >= ? GROUP BY d")
+    .prepare("SELECT substr(created_at, 1, 10) as d, SUM(total_cents) as s FROM orders WHERE status != 'cancelado' AND payment_status = 'aprovado' AND substr(created_at, 1, 10) >= ? GROUP BY d")
     .all(startPeriod) as Array<{ d: string; s: number }>;
   for (const r of onlineRows) {
     const item = dailyMap.get(r.d);
@@ -106,10 +106,11 @@ adminRouter.get('/dashboard', (req: AuthRequest, res) => {
 
   const catSales = db
     .prepare(
-      `SELECT c.name, COALESCE(SUM(oi.total_cents), 0) as total_cents
+      `SELECT c.name, COALESCE(SUM(CASE WHEN o.payment_status='aprovado' AND o.status!='cancelado' THEN oi.total_cents ELSE 0 END), 0) as total_cents
        FROM categories c
        LEFT JOIN products p ON p.category_id = c.id
        LEFT JOIN order_items oi ON oi.product_id = p.id
+       LEFT JOIN orders o ON o.id=oi.order_id
        GROUP BY c.id
        ORDER BY total_cents DESC LIMIT 8`
     )
@@ -117,8 +118,8 @@ adminRouter.get('/dashboard', (req: AuthRequest, res) => {
 
   const paymentBreakdown = db
     .prepare(
-      `SELECT COALESCE(payment_method, 'outros') as method, SUM(amount_cents) as total_cents, COUNT(*) as count
-       FROM financial_accounts WHERE type = 'receber' AND status != 'cancelado'
+      `SELECT COALESCE(payment_method, 'outros') as method, SUM(paid_cents) as total_cents, COUNT(*) as count
+       FROM financial_accounts WHERE type = 'receber' AND status != 'cancelado' AND paid_cents > 0
        GROUP BY method ORDER BY total_cents DESC`
     )
     .all();

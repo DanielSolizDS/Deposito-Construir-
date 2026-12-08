@@ -53,6 +53,7 @@ export function AdminDashboard({
   const [data, setData] = useState<DashboardData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [lastUpdated, setLastUpdated] = useState<string>('');
 
   const load = async (days = periodDays) => {
     setLoading(true);
@@ -60,6 +61,7 @@ export function AdminDashboard({
     try {
       const res = await apiFetch<DashboardData>(`/api/admin/dashboard?days=${days}`);
       setData(res);
+      setLastUpdated(new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}));
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Erro ao carregar dashboard.');
     } finally {
@@ -75,20 +77,25 @@ export function AdminDashboard({
   if (error || !data) return <ErrorState message={error || 'Falha ao carregar métricas.'} onRetry={() => load(periodDays)} />;
 
   const { kpis } = data;
-  const maxDayVal = Math.max(1, ...data.daily_series.map((d) => d.online_cents + d.pdv_cents));
+  const bucketSize=periodDays>90?30:periodDays>30?7:1;
+  const series:Array<{date:string;end:string;online_cents:number;pdv_cents:number}>=[];
+  data.daily_series.forEach((day,i)=>{if(i%bucketSize===0)series.push({...day,end:day.date});else{const b=series[series.length-1];b.end=day.date;b.online_cents+=day.online_cents;b.pdv_cents+=day.pdv_cents;}});
+  const onlinePeriod=data.daily_series.reduce((sum,d)=>sum+d.online_cents,0);
+  const pdvPeriod=data.daily_series.reduce((sum,d)=>sum+d.pdv_cents,0);
+  const maxDayVal=Math.max(1,...series.map(d=>d.online_cents+d.pdv_cents));
   const maxCatVal = Math.max(1, ...data.category_sales.map((c) => c.total_cents));
 
   return (
-    <div className="space-y-6">
+    <div className="admin-analytics space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold">Visão Geral da Operação</h1>
+          <p className="analytics-kicker">CONSTRUIR / INTELIGÊNCIA DE NEGÓCIOS</p><h1 className="text-2xl font-bold">Visão geral da operação</h1>
           <p className="text-xs text-[var(--cor-texto-suave)]">
-            Dados consolidados da Loja Virtual e Frente de Caixa (PDV) em tempo real
+            Dados consolidados da loja virtual e do PDV · Atualizado às {lastUpdated}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <div className="inline-flex rounded-[8px] border border-[var(--cor-borda)] bg-white p-0.5">
+          <button type="button" onClick={()=>load(periodDays)} className="h-10 px-3 rounded-lg border border-[var(--cor-borda)] text-xs font-semibold">Atualizar dados</button><div className="inline-flex rounded-[8px] border border-[var(--cor-borda)] bg-white p-0.5">
             {([7, 30, 90, 365] as const).map((d) => (
               <button
                 key={d}
@@ -124,12 +131,12 @@ export function AdminDashboard({
       </div>
 
       {/* Cards KPI */}
-      <div className="grid grid-cols-2 md:grid-cols-4 xl:grid-cols-8 gap-3 sm:gap-4">
+      <div className="grid grid-cols-2 md:grid-cols-4 xl:grid-cols-4 2xl:grid-cols-4 gap-3 sm:gap-4">
         {[
           { label: 'Vendas Hoje', value: formatBRL(kpis.sales_today_cents), sub: `${kpis.sales_today_count} vendas`, icon: DollarSign },
           { label: 'Faturamento Mês', value: formatBRL(kpis.sales_month_cents), sub: `${kpis.sales_month_count} vendas`, icon: TrendingUp },
           { label: 'Acumulado Ano', value: formatBRL(kpis.sales_year_cents ?? kpis.sales_month_cents), sub: 'Loja + PDV', icon: TrendingUp },
-          { label: 'Ticket Médio', value: formatBRL(kpis.avg_ticket_cents), sub: `Margem ${kpis.avg_margin_percent ?? 0}%`, icon: ArrowUpRight },
+          { label: 'Ticket Médio', value: formatBRL(kpis.avg_ticket_cents), sub: `Margem estimada catálogo ${kpis.avg_margin_percent ?? 0}%`, icon: ArrowUpRight },
           { label: 'Pedidos Pendentes', value: String(kpis.pending_orders), sub: 'A separar/pagar', icon: ShoppingBag, click: () => onSelectModule('pedidos') },
           { label: 'Entregas Ativas', value: String(kpis.pending_deliveries ?? 0), sub: 'Em fila ou rota', icon: Truck, click: () => onSelectModule('entregas') },
           { label: 'Contas a Vencer', value: formatBRL(kpis.bills_due_cents), sub: `${kpis.bills_due_count} títulos (5d)`, icon: AlertTriangle, click: () => onSelectModule('financeiro') },
@@ -139,8 +146,9 @@ export function AdminDashboard({
           return (
             <div
               key={kpi.label}
+              role={kpi.click?'button':undefined} tabIndex={kpi.click?0:undefined} onKeyDown={e=>{if(kpi.click&&(e.key==='Enter'||e.key===' ')){e.preventDefault();kpi.click()}}}
               onClick={kpi.click}
-              className={`bg-[var(--cor-branco)] border border-[var(--cor-borda)] rounded-[8px] p-3 sm:p-3.5 ${
+              className={`analytics-kpi bg-[var(--cor-branco)] border border-[var(--cor-borda)] rounded-[8px] p-3 sm:p-3.5 ${
                 kpi.click ? 'cursor-pointer hover:border-[var(--cor-primaria)] transicao-padrao' : ''
               }`}
             >
@@ -162,28 +170,28 @@ export function AdminDashboard({
             <h2 className="text-sm font-bold">Faturamento Últimos {periodDays} Dias (Loja Online × PDV)</h2>
             <div className="flex items-center gap-4 text-xs">
               <span className="inline-flex items-center gap-1.5">
-                <span className="w-3 h-3 rounded-sm bg-[var(--cor-primaria)] inline-block" /> Loja Online ({formatBRL(kpis.online_month_cents)})
+                <span className="w-3 h-3 rounded-sm bg-[var(--cor-primaria)] inline-block" /> Loja Online ({formatBRL(onlinePeriod)})
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <span className="w-3 h-3 rounded-sm bg-[var(--cor-grafite)] inline-block" /> PDV ({formatBRL(kpis.pdv_month_cents)})
+                <span className="w-3 h-3 rounded-sm bg-[#4BC4E6] inline-block" /> PDV ({formatBRL(pdvPeriod)})
               </span>
             </div>
           </div>
 
           <div className="overflow-x-auto pb-1">
             <div className="min-w-[340px] h-52 flex items-end gap-1 pt-4 border-b border-[var(--cor-borda)]">
-              {data.daily_series.slice(-45).map((d) => {
+              {series.map((d) => {
                 const onlineH = Math.round((d.online_cents / maxDayVal) * 165);
                 const pdvH = Math.round((d.pdv_cents / maxDayVal) * 165);
                 return (
                   <div
                     key={d.date}
-                    title={`${d.date.split('-').reverse().join('/')}\nOnline: ${formatBRL(d.online_cents)}\nPDV: ${formatBRL(d.pdv_cents)}`}
+                    title={`${d.date.split('-').reverse().join('/')}${d.end!==d.date?' – '+d.end.split('-').reverse().join('/'):''}\nOnline: ${formatBRL(d.online_cents)}\nPDV: ${formatBRL(d.pdv_cents)}`}
                     className="flex-1 flex flex-col justify-end items-center gap-0.5 h-full group"
                   >
                     <div className="w-full max-w-[14px] flex flex-col justify-end">
                       {onlineH > 0 && <div style={{ height: `${Math.max(3, onlineH)}px` }} className="w-full bg-[var(--cor-primaria)] rounded-t-[2px]" />}
-                      {pdvH > 0 && <div style={{ height: `${Math.max(3, pdvH)}px` }} className="w-full bg-[var(--cor-grafite)]" />}
+                      {pdvH > 0 && <div style={{ height: `${Math.max(3, pdvH)}px` }} className="w-full bg-[#4BC4E6]" />}
                     </div>
                   </div>
                 );
@@ -192,14 +200,14 @@ export function AdminDashboard({
           </div>
           <div className="flex justify-between text-[10px] text-[var(--cor-texto-suave)] mt-2 tabular-nums">
             <span>Início do recorte</span>
-            <span>Evolução diária</span>
+            <span>{bucketSize===1?'Evolução diária':`Agrupado em ${bucketSize} dias`}</span>
             <span>Hoje</span>
           </div>
         </div>
 
         {/* Formas de Pagamento */}
         <div className="lg:col-span-4 bg-[var(--cor-branco)] border border-[var(--cor-borda)] rounded-[8px] p-5">
-          <h2 className="text-sm font-bold mb-4">Vendas por Forma de Pagamento</h2>
+          <h2 className="text-sm font-bold mb-4">Recebimentos por forma de pagamento</h2>
           <div className="space-y-3">
             {data.payment_breakdown.map((pm) => {
               const totalAll = data.payment_breakdown.reduce((a, b) => a + b.total_cents, 0) || 1;
@@ -225,7 +233,7 @@ export function AdminDashboard({
       {/* Categorias + Rankings + Estoque Parado */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
         <div className="bg-[var(--cor-branco)] border border-[var(--cor-borda)] rounded-[8px] p-5">
-          <h2 className="text-sm font-bold mb-4">Vendas por Categoria (Online)</h2>
+          <h2 className="text-sm font-bold mb-4">Vendas pagas por categoria (online)</h2>
           <div className="space-y-2.5">
             {data.category_sales.map((c) => {
               const pct = Math.round((c.total_cents / maxCatVal) * 100);
@@ -245,7 +253,7 @@ export function AdminDashboard({
         </div>
 
         <div className="bg-[var(--cor-branco)] border border-[var(--cor-borda)] rounded-[8px] p-5">
-          <h2 className="text-sm font-bold mb-4">Produtos Mais Vendidos</h2>
+          <h2 className="text-sm font-bold mb-4">Produtos com maior giro registrado</h2>
           <div className="divide-y divide-[var(--cor-borda)]">
             {data.top_products.map((p) => (
               <div key={p.id} className="py-2.5 flex items-center justify-between gap-2 text-xs">

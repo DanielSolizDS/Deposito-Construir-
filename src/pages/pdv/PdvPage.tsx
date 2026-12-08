@@ -567,7 +567,7 @@ export function PdvPage({ onNavigate }: { onNavigate: (path: string) => void }) 
   };
 
   return (
-    <div className="min-h-screen bg-[var(--cor-grafite)] text-[var(--cor-branco)] flex flex-col">
+    <div className="pdv-shell min-h-screen bg-[var(--cor-grafite)] text-[var(--cor-branco)] flex flex-col">
       {/* Topbar PDV */}
       <header className="min-h-16 py-2 bg-[var(--cor-grafite-escuro)] border-b border-white/10 px-3 sm:px-4 flex flex-wrap items-center justify-between gap-2 sm:gap-4 no-print">
         <div className="flex items-center gap-2 sm:gap-4">

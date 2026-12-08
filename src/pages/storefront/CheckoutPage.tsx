@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Check,
   Copy,
@@ -59,10 +59,6 @@ export function CheckoutPage({
   // Etapa 4: Pagamento
   const [paymentMethod, setPaymentMethod] = useState<'pix' | 'cartao' | 'boleto' | 'retirada'>('pix');
   const [installments, setInstallments] = useState(1);
-  const [cardNumber, setCardNumber] = useState('');
-  const [cardName, setCardName] = useState('');
-  const [cardExp, setCardExp] = useState('');
-  const [cardCvv, setCardCvv] = useState('');
 
   const [submitting, setSubmitting] = useState(false);
   const [formErr, setFormErr] = useState('');
@@ -91,6 +87,13 @@ export function CheckoutPage({
   const couponDiscount = appliedCoupon ? appliedCoupon.discount_cents : 0;
   const pixDiscount = paymentMethod === 'pix' ? Math.round(((subtotalCents - couponDiscount) * pixDiscountPct) / 100) : 0;
   const finalTotal = Math.max(0, subtotalCents - couponDiscount - pixDiscount + effectiveShipping);
+
+  useEffect(()=>{
+    if(!createdOrder||createdOrder.payment_status!=='pendente'||gatewayInfo?.isSandbox!==false||createdOrder.payment_method==='retirada')return;
+    let active=true;
+    const poll=async()=>{try{const r=await apiFetch<{order:Order}>(`/api/orders/${createdOrder.order_number}?token=${encodeURIComponent(createdOrder.lookup_token||'')}`);if(active&&r.order?.payment_status)setCreatedOrder(prev=>prev?{...prev,payment_status:r.order.payment_status,status:r.order.status}:prev);}catch{}};
+    const timer=window.setInterval(poll,8000);return()=>{active=false;window.clearInterval(timer)};
+  },[createdOrder?.id,createdOrder?.payment_status,gatewayInfo?.isSandbox]);
 
   if (items.length === 0 && step !== 5) {
     return (
@@ -215,14 +218,6 @@ export function CheckoutPage({
     e.preventDefault();
     setFormErr('');
 
-    if (paymentMethod === 'cartao') {
-      const digits = cardNumber.replace(/\D/g, '');
-      if (digits.length < 13 || cardName.trim().length < 3 || cardExp.length < 4 || cardCvv.length < 3) {
-        setFormErr('Preencha todos os dados do cartão corretamente.');
-        return;
-      }
-    }
-
     setSubmitting(true);
     try {
       const res = await apiFetch<{
@@ -331,16 +326,13 @@ export function CheckoutPage({
             Status atual: <strong>{createdOrder.payment_status === 'aprovado' ? 'Pagamento Aprovado' : 'Aguardando Pagamento'}</strong> · Estoque reservado para sua obra.
           </p>
 
-          {createdOrder.payment_method === 'pix' && createdOrder.payment_status !== 'aprovado' && (
+          {createdOrder.payment_method === 'pix' && createdOrder.payment_status === 'pendente' && gatewayInfo?.isSandbox === false && (
             <div className="bg-[var(--cor-fundo)] border border-[var(--cor-borda)] rounded-[8px] p-5 mb-6 text-left max-w-lg mx-auto space-y-4">
               <div className="flex items-center gap-4">
-                <div className="w-24 h-24 bg-white border border-[var(--cor-borda)] rounded-[8px] flex items-center justify-center shrink-0">
-                  <QrCode className="w-16 h-16 text-[var(--cor-grafite)]" />
-                </div>
                 <div>
                   <h3 className="text-sm font-bold mb-1">Pague via PIX Copia e Cola</h3>
                   <p className="text-xs text-[var(--cor-texto-suave)]">
-                    Valor com 5% de desconto: <strong className="text-[var(--cor-texto)] tabular-nums">{formatBRL(createdOrder.total_cents)}</strong>
+                    Valor total: <strong className="text-[var(--cor-texto)] tabular-nums">{formatBRL(createdOrder.total_cents)}</strong>
                   </p>
                 </div>
               </div>
@@ -363,7 +355,7 @@ export function CheckoutPage({
                   <Copy className="w-3.5 h-3.5" /> {copiedPix ? 'Copiado!' : 'Copiar'}
                 </button>
               </div>
-              {(gatewayInfo?.isSandbox ?? true) && (
+              {false && (
                 <button
                   type="button"
                   disabled={confirmingSandbox}
@@ -376,16 +368,16 @@ export function CheckoutPage({
             </div>
           )}
 
-          {createdOrder.payment_method === 'boleto' && (
-            <div className="bg-[var(--cor-fundo)] border border-[var(--cor-borda)] rounded-[8px] p-4 mb-6 max-w-lg mx-auto text-left">
-              <div className="text-xs font-bold mb-1 flex items-center gap-1.5">
-                <Receipt className="w-4 h-4 text-[var(--cor-primaria)]" /> Linha Digitável do Boleto
-              </div>
-              <p className="font-mono-num text-xs break-all bg-white p-2.5 rounded border border-[var(--cor-borda)]">
-                {createdOrder.payment_code}
-              </p>
+          {gatewayInfo?.isSandbox && (
+            <div className="p-4 mb-5 bg-amber-50 border border-amber-200 rounded-lg text-sm text-amber-900">
+              Ambiente de teste — nenhuma cobrança real. Não faça transferências.
+              {createdOrder.payment_status==='pendente' && <button type="button" disabled={confirmingSandbox} onClick={handleSandboxConfirmPix} className="block mx-auto mt-3 px-4 py-2 rounded-lg bg-[var(--cor-grafite)] text-white">Simular confirmação (teste)</button>}
             </div>
           )}
+          {gatewayInfo?.isSandbox===false && createdOrder.payment_status==='pendente' && ['cartao','boleto'].includes(createdOrder.payment_method) && createdOrder.payment_code?.startsWith('https://') && (
+            <a href={createdOrder.payment_code} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 px-5 py-3 mb-5 bg-[var(--cor-primaria)] text-white rounded-lg font-bold"><ShieldCheck className="w-4 h-4"/> {createdOrder.payment_method==='cartao'?'Pagar no Mercado Pago':'Abrir boleto emitido pelo gateway'}</a>
+          )}
+          {createdOrder.payment_status==='pendente' && gatewayInfo?.isSandbox===false && <p className="text-sm mb-5 text-[var(--cor-texto-suave)]">A confirmação é automática após a validação do gateway. Mantenha esta página aberta ou acompanhe o pedido na área do cliente.</p>}
 
           <div className="text-left border-t border-[var(--cor-borda)] pt-5 space-y-2 text-sm max-w-lg mx-auto mb-6">
             {createdOrder.items.map((it) => (
@@ -737,10 +729,10 @@ export function CheckoutPage({
 
             {step === 4 && (
               <form onSubmit={handleFinishOrder} className="bg-[var(--cor-branco)] border border-[var(--cor-borda)] rounded-[8px] p-6 space-y-5">
-                <h2 className="text-lg font-bold">Forma de Pagamento (Ambiente Sandbox)</h2>
+                <h2 className="text-lg font-bold">Forma de pagamento</h2>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                   {[
-                    { id: 'pix', label: 'PIX (-5%)', icon: QrCode },
+                    { id: 'pix', label: `PIX (-${pixDiscountPct}%)`, icon: QrCode },
                     { id: 'cartao', label: 'Cartão Crédito', icon: CreditCard },
                     { id: 'boleto', label: 'Boleto', icon: Receipt },
                     ...(deliveryType === 'retirada' ? [{ id: 'retirada', label: 'Na Retirada', icon: Store }] : []),
@@ -766,68 +758,19 @@ export function CheckoutPage({
 
                 {paymentMethod === 'pix' && (
                   <div className="p-4 rounded-[8px] bg-[var(--cor-primaria-suave)] text-sm">
-                    <strong>5% de desconto aplicado automaticamente no PIX!</strong> Ao finalizar, exibiremos o QR Code e código Copia e Cola para pagamento instantâneo.
+                    <strong>{pixDiscountPct}% de desconto no PIX.</strong> Após registrar o pedido, será exibido o código de pagamento retornado pelo gateway.
                   </div>
                 )}
 
                 {paymentMethod === 'cartao' && (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-4 rounded-[8px] bg-[var(--cor-fundo)]">
-                    <div className="sm:col-span-2">
-                      <label className="block text-xs font-semibold mb-1">Número do Cartão</label>
-                      <input
-                        type="text"
-                        maxLength={19}
-                        value={cardNumber}
-                        onChange={(e) => setCardNumber(e.target.value)}
-                        placeholder="0000 0000 0000 0000"
-                        className="w-full h-11 px-3 rounded-[8px] border border-[var(--cor-borda)] bg-white text-sm tabular-nums"
-                      />
-                    </div>
-                    <div className="sm:col-span-2">
-                      <label className="block text-xs font-semibold mb-1">Nome Impresso no Cartão</label>
-                      <input
-                        type="text"
-                        value={cardName}
-                        onChange={(e) => setCardName(e.target.value)}
-                        className="w-full h-11 px-3 rounded-[8px] border border-[var(--cor-borda)] bg-white text-sm uppercase"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-xs font-semibold mb-1">Validade (MM/AA)</label>
-                      <input
-                        type="text"
-                        maxLength={5}
-                        value={cardExp}
-                        onChange={(e) => setCardExp(e.target.value)}
-                        placeholder="12/30"
-                        className="w-full h-11 px-3 rounded-[8px] border border-[var(--cor-borda)] bg-white text-sm tabular-nums"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-xs font-semibold mb-1">CVV</label>
-                      <input
-                        type="text"
-                        maxLength={4}
-                        value={cardCvv}
-                        onChange={(e) => setCardCvv(e.target.value)}
-                        placeholder="123"
-                        className="w-full h-11 px-3 rounded-[8px] border border-[var(--cor-borda)] bg-white text-sm tabular-nums"
-                      />
-                    </div>
-                    <div className="sm:col-span-2">
-                      <label className="block text-xs font-semibold mb-1">Parcelamento</label>
-                      <select
-                        value={installments}
-                        onChange={(e) => setInstallments(Number(e.target.value))}
-                        className="w-full h-11 px-3 rounded-[8px] border border-[var(--cor-borda)] bg-white text-sm tabular-nums"
-                      >
-                        {Array.from({ length: maxInstallments }, (_, idx) => idx + 1).map((n) => (
-                          <option key={n} value={n}>
-                            {n}x de {formatBRL(Math.round(finalTotal / n))} sem juros
-                          </option>
-                        ))}
+                  <div className="p-4 rounded-[8px] bg-[var(--cor-fundo)] space-y-3">
+                    <p className="text-sm font-semibold">Pagamento protegido pelo Mercado Pago</p>
+                    <p className="text-xs text-[var(--cor-texto-suave)]">Os dados do cartão são informados somente no ambiente seguro do provedor. Parcelamento e encargos serão apresentados no pagamento.</p>
+                    <label className="block text-xs font-semibold">Número máximo de parcelas
+                      <select value={installments} onChange={e=>setInstallments(Number(e.target.value))} className="mt-1 w-full h-11 px-3 rounded-[8px] border border-[var(--cor-borda)] bg-white">
+                        {Array.from({length:maxInstallments},(_,i)=>i+1).map(n=><option key={n} value={n}>Até {n}x</option>)}
                       </select>
-                    </div>
+                    </label>
                   </div>
                 )}
 

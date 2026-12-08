@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState } from 'react';
+import React, { createContext, useContext, useState, useEffect } from 'react';
 import type { CartItem, Product } from '../types.ts';
 
 interface CartContextValue {
@@ -16,28 +16,31 @@ interface CartContextValue {
 }
 
 const CartContext = createContext<CartContextValue | null>(null);
+function readLocal<T>(key:string,fallback:T):T{try{const value=JSON.parse(localStorage.getItem(key)||'null');return Array.isArray(value)?value as T:fallback}catch{return fallback}}
+function normalizeQty(product:Product,qty:number):number {
+ if(!Number.isFinite(qty)||qty<=0)return 0;
+ const scale=product.allow_fraction?100:1;
+ const min=product.allow_fraction?(product.unit==='m³'?0.5:0.1):1;
+ const max=product.allow_negative_stock?9999:Math.floor(Math.max(0,Number(product.available_stock)||0)*scale+1e-8)/scale;
+ if(max<min)return 0;
+ return Math.min(max,Math.max(min,Math.round(qty*scale)/scale));
+}
 
 export function CartProvider({ children }: { children: React.ReactNode }) {
-  const [items, setItems] = useState<CartItem[]>([]);
-  const [favorites, setFavorites] = useState<number[]>([]);
+  const [items,setItems]=useState<CartItem[]>(()=>readLocal<CartItem[]>('dc-cart-v1',[]).filter(i=>i?.product&&Number.isSafeInteger(i.product.id)&&Number.isFinite(i.product.effective_price_cents)&&Number.isFinite(i.qty)&&i.qty>0));
+  const [favorites,setFavorites]=useState<number[]>(()=>readLocal<number[]>('dc-favorites-v1',[]).filter(Number.isSafeInteger));
+  useEffect(()=>{try{localStorage.setItem('dc-cart-v1',JSON.stringify(items));localStorage.setItem('dc-favorites-v1',JSON.stringify(favorites));}catch{}},[items,favorites]);
   const [isDrawerOpen, setDrawerOpen] = useState(false);
 
   const addItem = (product: Product, qty = 1, openDrawer = true) => {
-    const cleanQty = product.allow_fraction
-      ? Math.max(0.1, Math.round(qty * 100) / 100)
-      : Math.max(1, Math.round(qty));
-    setItems((prev) => {
-      const idx = prev.findIndex((i) => i.product.id === product.id);
-      if (idx >= 0) {
-        const next = [...prev];
-        const maxQty = product.allow_negative_stock ? 9999 : product.available_stock;
-        const newQty = Math.min(maxQty, Math.round((next[idx].qty + cleanQty) * 100) / 100);
-        next[idx] = { ...next[idx], qty: Math.max(product.allow_fraction ? 0.1 : 1, newQty) };
-        return next;
-      }
-      const safeQty = product.allow_negative_stock ? cleanQty : Math.min(product.available_stock, cleanQty);
-      if (safeQty <= 0) return prev;
-      return [...prev, { product, qty: safeQty }];
+    const cleanQty=normalizeQty(product,qty);
+    if(!cleanQty)return;
+    setItems(prev=>{
+      const idx=prev.findIndex(i=>i.product.id===product.id);
+      if(idx<0)return [...prev,{product,qty:cleanQty}];
+      const next=normalizeQty(product,prev[idx].qty+cleanQty);
+      if(!next)return prev;
+      return prev.map((item,i)=>i===idx?{product,qty:next}:item);
     });
     if (openDrawer) setDrawerOpen(true);
   };
@@ -47,14 +50,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       removeItem(productId);
       return;
     }
-    setItems((prev) =>
-      prev.map((i) => {
-        if (i.product.id !== productId) return i;
-        const max = i.product.allow_negative_stock ? 9999 : i.product.available_stock;
-        const clamped = Math.min(max, i.product.allow_fraction ? Math.round(qty * 100) / 100 : Math.round(qty));
-        return { ...i, qty: Math.max(i.product.allow_fraction ? 0.1 : 1, clamped) };
-      })
-    );
+    setItems(prev=>prev.flatMap(i=>{if(i.product.id!==productId)return [i];const safe=normalizeQty(i.product,qty);return safe?[{...i,qty:safe}]:[];}));
   };
 
   const removeItem = (productId: number) => {

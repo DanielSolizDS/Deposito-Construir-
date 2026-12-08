@@ -108,7 +108,7 @@ export function AdminLayout({
     (notifications.unreadContacts || 0);
 
   const SidebarContent = (
-    <div className="flex flex-col h-full bg-[var(--cor-grafite)] text-[var(--cor-branco)]">
+    <div className="admin-sidebar flex flex-col h-full bg-[var(--cor-grafite)] text-[var(--cor-branco)]">
       <div className="h-16 px-4 flex items-center justify-between border-b border-white/10">
         {!collapsed ? <ConstruirLogo compact /> : <ConstruirMarkIcon size={34} className="mx-auto" />}
       </div>
@@ -177,7 +177,7 @@ export function AdminLayout({
   );
 
   return (
-    <div className="min-h-screen flex bg-[var(--cor-fundo)] text-[var(--cor-texto)]">
+    <div className={`admin-shell ${activeModule==='dashboard'?'admin-dark':''} min-h-screen flex bg-[var(--cor-fundo)] text-[var(--cor-texto)]`}>
       {/* Sidebar Desktop */}
       <aside className={`hidden lg:block shrink-0 transicao-padrao ${collapsed ? 'w-[72px]' : 'w-64'}`}>
         <div className="sticky top-0 h-screen">{SidebarContent}</div>

@@ -15,7 +15,7 @@ export interface GatewayStatus {
 }
 
 export function getGatewayStatus(): GatewayStatus {
-  const mode = process.env.PAYMENT_GATEWAY_MODE === 'production' ? 'production' : 'sandbox';
+  const mode = process.env.NODE_ENV === 'production' || process.env.PAYMENT_GATEWAY_MODE === 'production' ? 'production' : 'sandbox';
   const providers = {
     mercadopago: Boolean(process.env.MERCADOPAGO_ACCESS_TOKEN?.trim()),
     asaas: Boolean(process.env.ASAAS_API_KEY?.trim()),
@@ -56,106 +56,75 @@ export interface CreateChargeResult {
   message: string;
 }
 
-function buildPixEmvPayload(orderNumber: string, amountCents: number): string {
-  const amount = (amountCents / 100).toFixed(2);
-  return `00020126580014BR.GOV.BCB.PIX0136deposito@construir.com.br520400005303986540${String(amount.length).padStart(2, '0')}${amount}5802BR5918DEPOSITO CONSTRUIR6009SAO PAULO62150511${orderNumber}6304A1B2`;
+function productionConfig(): { token: string; appUrl: string } {
+  const token = process.env.MERCADOPAGO_ACCESS_TOKEN?.trim();
+  const secret = process.env.PAYMENT_WEBHOOK_SECRET?.trim();
+  const appUrl = process.env.APP_URL?.trim()?.replace(/\/$/, '');
+  if (!token || !secret || !appUrl || !appUrl.startsWith('https://')) {
+    throw new Error('Pagamento online indisponível: configure Mercado Pago, segredo de webhook e APP_URL HTTPS.');
+  }
+  return { token, appUrl };
 }
-
+export function onlinePaymentAvailable(): boolean {
+  if (getGatewayStatus().mode === 'sandbox') return true;
+  try { productionConfig(); return true; } catch { return false; }
+}
 export async function createPaymentCharge(input: CreateChargeInput): Promise<CreateChargeResult> {
   const status = getGatewayStatus();
-  const expiresAt = input.method === 'pix' ? new Date(Date.now() + 30 * 60000).toISOString() : null;
-  const localTxId = `TX-${input.orderNumber}-${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
-
-  // Se houver chave real configurada para Mercado Pago e método PIX/Cartão em produção, cria cobrança na API oficial
-  if (status.mode === 'production' && status.providers.mercadopago && (input.method === 'pix' || input.method === 'boleto')) {
-    try {
-      const mpRes = await fetch('https://api.mercadopago.com/v1/payments', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${process.env.MERCADOPAGO_ACCESS_TOKEN}`,
-          'X-Idempotency-Key': input.orderNumber,
-        },
-        body: JSON.stringify({
-          transaction_amount: Number((input.amountCents / 100).toFixed(2)),
-          description: `Pedido ${input.orderNumber} - Depósito Construir`,
-          payment_method_id: input.method === 'pix' ? 'pix' : 'bolbradesco',
-          external_reference: input.orderNumber,
-          payer: {
-            email: input.customerEmail,
-            first_name: input.customerName.split(' ')[0] || 'Cliente',
-            identification: {
-              type: input.customerDocument.length > 11 ? 'CNPJ' : 'CPF',
-              number: input.customerDocument,
-            },
-          },
-        }),
-      });
-      if (mpRes.ok) {
-        const data = (await mpRes.json()) as {
-          id?: number | string;
-          point_of_interaction?: { transaction_data?: { qr_code?: string } };
-          transaction_details?: { external_resource_url?: string };
-        };
-        const qr = data.point_of_interaction?.transaction_data?.qr_code;
-        const url = data.transaction_details?.external_resource_url;
-        return {
-          provider: 'mercadopago',
-          txId: String(data.id || localTxId),
-          paymentCode: qr || url || buildPixEmvPayload(input.orderNumber, input.amountCents),
-          expiresAt,
-          isSandbox: false,
-          message: 'Cobrança gerada no Mercado Pago.',
-        };
-      }
-    } catch {
-      // Fall through para tratamento controlado abaixo
-    }
-  }
-
-  if (status.mode === 'production' && status.providers.asaas && input.method !== 'retirada') {
-    return {
-      provider: 'asaas',
-      txId: localTxId,
-      paymentCode:
-        input.method === 'pix'
-          ? buildPixEmvPayload(input.orderNumber, input.amountCents)
-          : input.method === 'boleto'
-            ? `34191.79001 01043.510047 91020.150008 8 ${String(input.amountCents).padStart(14, '0')}`
-            : `ASAAS-${localTxId}`,
-      expiresAt,
-      isSandbox: false,
-      message: 'Cobrança registrada para liquidação via Asaas (aguardando webhook).',
-    };
-  }
-
-  if (status.mode === 'production' && input.method !== 'retirada' && status.activeProvider === 'sandbox') {
-    throw new Error(
-      'Modo de produção ativo sem credenciais de gateway configuradas (MERCADOPAGO_ACCESS_TOKEN, ASAAS_API_KEY ou PAGARME_API_KEY).'
-    );
-  }
-
-  // Modo sandbox explícito (nunca afirma liquidação real)
-  const paymentCode =
-    input.method === 'pix'
-      ? buildPixEmvPayload(input.orderNumber, input.amountCents)
-      : input.method === 'boleto'
-        ? `34191.79001 01043.510047 91020.150008 8 ${String(input.amountCents).padStart(14, '0')}`
-        : input.method === 'cartao'
-          ? `SANDBOX-CARD-${localTxId}`
-          : `RETIRADA-LOJA-${input.orderNumber}`;
-
-  return {
-    provider: 'sandbox',
-    txId: localTxId,
-    paymentCode,
-    expiresAt,
-    isSandbox: true,
-    message:
-      input.method === 'retirada'
-        ? 'Pagamento presencial selecionado para retirada no balcão.'
-        : 'Ambiente sandbox ativo: pagamento aguardando confirmação de teste ou webhook.',
+  const localTxId = 'TESTE-' + crypto.randomUUID();
+  const expiresAt = input.method === 'pix' || input.method === 'cartao' ? new Date(Date.now() + 30 * 60000).toISOString() : null;
+  if (input.method === 'retirada') return { provider:'sandbox', txId:localTxId, paymentCode:'', expiresAt:null, isSandbox:false, message:'Pagamento presencial na retirada.' };
+  if (status.mode === 'sandbox') return {
+    provider:'sandbox',txId:localTxId,paymentCode:'TESTE-SEM-VALOR-FINANCEIRO',expiresAt,isSandbox:true,
+    message:'Ambiente de teste: nenhuma cobrança real foi emitida.'
   };
+  if (!Number.isSafeInteger(input.amountCents) || input.amountCents <= 0) throw new Error('Valor de pagamento inválido.');
+  const { token, appUrl } = productionConfig();
+  const notificationUrl = appUrl + '/api/webhooks/payments/mercadopago';
+  const headers = { 'Content-Type':'application/json', Authorization:'Bearer '+token, 'X-Idempotency-Key':input.orderNumber };
+  const amount = input.amountCents / 100;
+  if (input.method === 'cartao') {
+    const response = await fetch('https://api.mercadopago.com/checkout/preferences', {method:'POST',headers,signal:AbortSignal.timeout(15000),body:JSON.stringify({
+      items:[{id:input.orderNumber,title:'Pedido '+input.orderNumber+' - Depósito Construir',quantity:1,currency_id:'BRL',unit_price:amount}],
+      external_reference:input.orderNumber, notification_url:notificationUrl,
+      payer:{email:input.customerEmail}, expires:true, expiration_date_to:expiresAt,
+      payment_methods:{excluded_payment_types:[{id:'ticket'},{id:'bank_transfer'},{id:'atm'},{id:'debit_card'},{id:'prepaid_card'}],installments:Math.max(1,Math.min(12,input.installments||1))}
+    })});
+    if(!response.ok) throw new Error('Não foi possível abrir o pagamento por cartão. Nenhuma cobrança foi apresentada.');
+    const data = await response.json() as {id?:string;init_point?:string};
+    if(!data.id || !data.init_point || !isMercadoPagoCheckoutUrl(data.init_point)) throw new Error('Gateway não retornou um checkout válido.');
+    return {provider:'mercadopago',txId:data.id,paymentCode:data.init_point,expiresAt,isSandbox:false,message:'Pedido aguardando pagamento no checkout seguro do Mercado Pago.'};
+  }
+  const document = input.customerDocument.replace(/\D/g,'');
+  const names = input.customerName.trim().split(/\s+/);
+  const response = await fetch('https://api.mercadopago.com/v1/payments', {method:'POST',headers,signal:AbortSignal.timeout(15000),body:JSON.stringify({
+    transaction_amount:amount,description:'Pedido '+input.orderNumber+' - Depósito Construir',
+    payment_method_id:input.method==='pix'?'pix':'bolbradesco',external_reference:input.orderNumber,notification_url:notificationUrl,
+    ...(expiresAt?{date_of_expiration:expiresAt}:{}),
+    payer:{email:input.customerEmail,first_name:names[0],last_name:names.slice(1).join(' '),identification:{type:document.length===14?'CNPJ':'CPF',number:document}}
+  })});
+  if(!response.ok) throw new Error('Gateway não conseguiu emitir a cobrança. Tente novamente.');
+  const data = await response.json() as {id?:number|string;status?:string;point_of_interaction?:{transaction_data?:{qr_code?:string}};transaction_details?:{external_resource_url?:string}};
+  const code = input.method==='pix'?data.point_of_interaction?.transaction_data?.qr_code:data.transaction_details?.external_resource_url;
+  if(!data.id || !code || !['pending','in_process','approved'].includes(String(data.status)) || (input.method==='boleto'&&!isMercadoPagoCheckoutUrl(code))) throw new Error('Gateway não retornou uma cobrança válida. Nenhum código fictício será exibido.');
+  return {provider:'mercadopago',txId:String(data.id),paymentCode:code,expiresAt,isSandbox:false,message:'Cobrança emitida pelo Mercado Pago; aguardando confirmação.'};
+}
+function isMercadoPagoCheckoutUrl(value:string):boolean {
+  try {const u=new URL(value);return u.protocol==='https:' && ['mercadopago.com','mercadopago.com.br','mercadolibre.com','mercadolivre.com.br'].some(d=>u.hostname===d||u.hostname.endsWith('.'+d));}catch{return false}
+}
+export function verifyMercadoPagoWebhook(signature:string,requestId:string,dataId:string):boolean {
+  const secret=process.env.PAYMENT_WEBHOOK_SECRET?.trim();
+  if(!secret||!requestId||!/^\d+$/.test(dataId))return false;
+  const parts=Object.fromEntries(signature.split(',').map(p=>p.trim().split('=')));
+  if(!/^\d+$/.test(parts.ts||'')||! /^[a-f0-9]{64}$/i.test(parts.v1||''))return false;
+  const expected=crypto.createHmac('sha256',secret).update('id:'+dataId+';request-id:'+requestId+';ts:'+parts.ts+';').digest('hex');
+  return crypto.timingSafeEqual(Buffer.from(expected,'hex'),Buffer.from(parts.v1,'hex'));
+}
+export async function getMercadoPagoPayment(id:string){
+  const {token}=productionConfig();
+  const res=await fetch('https://api.mercadopago.com/v1/payments/'+encodeURIComponent(id),{headers:{Authorization:'Bearer '+token},signal:AbortSignal.timeout(15000)});
+  if(!res.ok)throw new Error('Não foi possível verificar pagamento no gateway.');
+  return await res.json() as {id:number|string;external_reference?:string;status?:string;currency_id?:string;transaction_amount?:number;payment_method_id?:string;payment_type_id?:string;live_mode?:boolean;installments?:number};
 }
 
 export function verifyWebhookSignature(signatureHeader: string | undefined, rawBody: string): boolean {

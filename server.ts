@@ -10,7 +10,7 @@ import { publicRouter } from './server/routes/public.ts';
 import { ordersRouter } from './server/routes/orders.ts';
 import { pdvRouter } from './server/routes/pdv.ts';
 import { adminRouter } from './server/routes/admin.ts';
-import { verifyWebhookSignature } from './server/services/paymentGateway.ts';
+import { verifyMercadoPagoWebhook, getMercadoPagoPayment, getGatewayStatus } from './server/services/paymentGateway.ts';
 
 export function createApp() {
   initSchema();
@@ -38,58 +38,35 @@ export function createApp() {
   );
   app.use(attachOptionalAuth);
 
-  // Webhook assinado para gateways de pagamento reais (Mercado Pago, Asaas, Pagar.me, Stripe)
-  app.post('/api/webhooks/payments/:provider', (req, res) => {
-    const provider = String(req.params.provider || '').toLowerCase();
-    const sig = String(req.headers['x-webhook-signature'] || req.headers['x-signature'] || '');
-    const rawBody = (req as express.Request & { rawBody?: string }).rawBody || JSON.stringify(req.body || {});
-
-    if (!verifyWebhookSignature(sig, rawBody)) {
-      res.status(401).json({ error: 'Assinatura de webhook inválida ou PAYMENT_WEBHOOK_SECRET não configurado.' });
-      return;
-    }
-
-    const orderNumber = String(req.body?.order_number || req.body?.external_reference || '').trim();
-    const paymentStatus = String(req.body?.status || '').toLowerCase();
-    if (!orderNumber) {
-      res.status(400).json({ error: 'Referência do pedido ausente no payload.' });
-      return;
-    }
-
-    const ord = db.prepare('SELECT * FROM orders WHERE order_number = ?').get(orderNumber) as
-      | { id: number; order_number: string; status: string; payment_status: string; history_json: string }
-      | undefined;
-
-    if (!ord) {
-      res.status(404).json({ error: 'Pedido não encontrado.' });
-      return;
-    }
-
-    if (['approved', 'paid', 'pago', 'confirmed'].includes(paymentStatus) && ord.payment_status !== 'aprovado') {
-      const nowIso = new Date().toISOString();
-      const hist = JSON.parse(ord.history_json || '[]') as Array<Record<string, unknown>>;
-      hist.push({ status: 'pago', date: nowIso, note: `Pagamento confirmado via webhook (${provider}).` });
-      db.transaction(() => {
-        db.prepare("UPDATE orders SET status = 'pago', payment_status = 'aprovado', gateway_provider = ?, history_json = ? WHERE id = ?").run(
-          provider,
-          JSON.stringify(hist),
-          ord.id
-        );
-        db.prepare(
-          "UPDATE financial_accounts SET paid_cents = amount_cents, paid_at = ?, status = 'pago' WHERE ref_type = 'order' AND ref_id = ?"
-        ).run(nowIso, ord.id);
-        logAudit({
-          userName: `Webhook:${provider}`,
-          action: 'PAGAMENTO_CONFIRMADO_WEBHOOK',
-          entity: 'pedido',
-          entityId: ord.order_number,
-          after: { provider, paymentStatus },
-          ip: req.ip,
-        });
+  // Mercado Pago: nunca confiar no status ou valor enviados pelo cliente/webhook.
+  app.post('/api/webhooks/payments/mercadopago', async (req,res) => {
+    if(getGatewayStatus().mode!=='production'){res.status(403).json({error:'Webhook real desativado em ambiente de teste.'});return;}
+    const id=String(req.query['data.id']||'');
+    if(!verifyMercadoPagoWebhook(String(req.headers['x-signature']||''),String(req.headers['x-request-id']||''),id)){res.status(401).json({error:'Assinatura inválida.'});return;}
+    try {
+      const payment=await getMercadoPagoPayment(id);
+      if(String(payment.id)!==id||payment.live_mode!==true||payment.status!=='approved'){res.json({received:true});return;}
+      const ord=db.prepare('SELECT * FROM orders WHERE order_number = ? AND gateway_provider = ?').get(String(payment.external_reference||''),'mercadopago') as {id:number;order_number:string;status:string;payment_status:string;payment_method:string;total_cents:number;gateway_tx_id:string;history_json:string}|undefined;
+      if(!ord){res.status(404).json({error:'Pedido ainda não localizado.'});return;}
+      const method=payment.payment_method_id==='pix'?'pix':payment.payment_type_id==='ticket'?'boleto':payment.payment_type_id==='credit_card'?'cartao':'';
+      if(payment.currency_id!=='BRL'||Math.round(Number(payment.transaction_amount)*100)!==ord.total_cents||method!==ord.payment_method||(method!=='cartao'&&String(ord.gateway_tx_id)!==id)){
+        logAudit({userName:'Webhook:mercadopago',action:'PAGAMENTO_DIVERGENTE',entity:'pedido',entityId:ord.order_number,after:{payment_id:id},ip:req.ip});
+        res.status(409).json({error:'Pagamento divergente; conciliação necessária.'});return;
+      }
+      const now=new Date().toISOString();
+      db.transaction(()=>{
+        const current=db.prepare('SELECT status,payment_status,history_json FROM orders WHERE id = ?').get(ord.id) as {status:string;payment_status:string;history_json:string};
+        if(current.payment_status==='aprovado')return;
+        if(current.status==='cancelado'||current.payment_status!=='pendente'){
+          logAudit({userName:'Webhook:mercadopago',action:'PAGAMENTO_PEDIDO_ENCERRADO',entity:'pedido',entityId:ord.order_number,after:{payment_id:id},ip:req.ip});return;
+        }
+        const history=JSON.parse(current.history_json||'[]');history.push({status:'pago',date:now,note:'Pagamento confirmado na API do Mercado Pago.'});
+        db.prepare("UPDATE orders SET status='pago',payment_status='aprovado',gateway_tx_id=?,installments=?,history_json=? WHERE id=?").run(id,Math.max(1,Number(payment.installments)||1),JSON.stringify(history),ord.id);
+        db.prepare("UPDATE financial_accounts SET paid_cents=amount_cents,paid_at=?,status='pago' WHERE ref_type='order' AND ref_id=?").run(now,ord.id);
+        logAudit({userName:'Webhook:mercadopago',action:'PAGAMENTO_CONFIRMADO_WEBHOOK',entity:'pedido',entityId:ord.order_number,after:{payment_id:id},ip:req.ip});
       })();
-    }
-
-    res.json({ received: true, order_number: ord.order_number });
+      res.json({received:true});
+    }catch(err){console.error('[Mercado Pago] Falha na conciliação',err instanceof Error?err.message:'erro');res.status(503).json({error:'Conciliação indisponível; tente novamente.'});}
   });
 
   // Rotas de API por módulo
