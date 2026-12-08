@@ -1,0 +1,6 @@
+{
+  "name": "Depósito Construir",
+  "description": "Sistema completo de e-commerce, painel administrativo (ERP) e PDV embutido para o Depósito Construir — Da fundação ao acabamento.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

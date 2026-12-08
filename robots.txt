@@ -1,0 +1,13 @@
+User-agent: *
+Allow: /
+Allow: /catalogo
+Allow: /produto/
+Allow: /orcamento
+Allow: /sobre
+Allow: /contato
+Allow: /faq
+Disallow: /admin
+Disallow: /pdv
+Disallow: /api/
+
+Sitemap: /sitemap.xml

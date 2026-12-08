@@ -1,0 +1,177 @@
+@import "tailwindcss";
+
+:root {
+  color-scheme: light;
+  --cor-primaria: #FF6A00;
+  --cor-primaria-hover: #E05A00;
+  --cor-primaria-suave: #FFF1E6;
+  --cor-grafite: #2F3438;
+  --cor-grafite-escuro: #23272A;
+  --cor-branco: #FFFFFF;
+  --cor-fundo: #F4F5F6;
+  --cor-borda: #E1E4E6;
+  --cor-texto: #1E2224;
+  --cor-texto-suave: #565E63;
+  --cor-amarelo: #FFC107;
+  --cor-sucesso: #22A559;
+  --cor-erro: #D93025;
+  --cor-info: #1E88E5;
+
+  --radius-padrao: 8px;
+  --sombra-suave: 0 2px 8px rgba(30, 34, 36, 0.06);
+  --sombra-media: 0 6px 20px rgba(30, 34, 36, 0.10);
+}
+
+@layer base {
+  html {
+    color-scheme: light;
+    font-family: 'Poppins', -apple-system, BlinkMacSystemFont, sans-serif;
+    background-color: var(--cor-fundo);
+    color: var(--cor-texto);
+    scroll-behavior: smooth;
+    overflow-x: clip;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background-color: var(--cor-fundo);
+    color: var(--cor-texto);
+    -webkit-font-smoothing: antialiased;
+    overflow-x: clip;
+  }
+
+  input:not([type="checkbox"]):not([type="radio"]),
+  textarea,
+  select {
+    background-color: var(--cor-branco);
+    color: var(--cor-texto);
+  }
+
+  input::placeholder,
+  textarea::placeholder {
+    color: var(--cor-texto-suave);
+    opacity: 1;
+  }
+
+  option {
+    background-color: var(--cor-branco);
+    color: var(--cor-texto);
+  }
+
+  button, a, select, summary {
+    touch-action: manipulation;
+  }
+
+  h1, h2, h3, h4 {
+    text-wrap: balance;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--cor-primaria);
+    outline-offset: 2px;
+  }
+}
+
+.font-display {
+  font-family: 'Anton', sans-serif;
+  letter-spacing: 0.02em;
+}
+
+.font-mono-num {
+  font-family: 'JetBrains Mono', monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Transições padrão 150-200ms */
+.transicao-padrao {
+  transition-property: color, background-color, border-color, transform, opacity, box-shadow;
+  transition-duration: 180ms;
+  transition-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* Scrollbar sutil */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: var(--cor-fundo);
+}
+::-webkit-scrollbar-thumb {
+  background: #C5CACD;
+  border-radius: 4px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--cor-texto-suave);
+}
+
+/* Impressão (Cupom 80mm, A4, Etiqueta e Romaneio) */
+#print-root {
+  display: none;
+}
+
+@media print {
+  @page {
+    margin: 8mm;
+  }
+  .no-print {
+    display: none !important;
+  }
+  html,
+  body {
+    background: #FFFFFF !important;
+    color: #000000 !important;
+    height: auto !important;
+    overflow: visible !important;
+  }
+  body[data-printing="true"] > *:not(#print-root) {
+    display: none !important;
+  }
+  body[data-printing="true"] #print-root {
+    display: block !important;
+    width: 100% !important;
+  }
+  .print-modal-backdrop {
+    position: static !important;
+    background: #FFFFFF !important;
+    backdrop-filter: none !important;
+    padding: 0 !important;
+    display: block !important;
+  }
+  .print-modal-card {
+    max-height: none !important;
+    max-width: 100% !important;
+    width: 100% !important;
+    border: none !important;
+    box-shadow: none !important;
+    overflow: visible !important;
+  }
+  .print-modal-body {
+    overflow: visible !important;
+    padding: 0 !important;
+  }
+  .print-only {
+    display: block !important;
+  }
+  .cupom-80mm {
+    width: 80mm !important;
+    margin: 0 auto !important;
+    padding: 4mm !important;
+    font-family: 'JetBrains Mono', monospace !important;
+    font-size: 11px !important;
+    color: #000 !important;
+    border: none !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
