@@ -47,3 +47,33 @@ Use HTTPS e proxy reverso. Aponte `preview/config.js` para o domínio real somen
 ## Documentação oficial
 https://www.mercadopago.com.br/developers/pt/docs/checkout-pro-preferences/create-payment-preference
 https://www.mercadopago.com.br/developers/pt/docs/checkout-pro-preferences/payment-notifications
+
+## Inicialização sem dados de demonstração
+
+1. Execute `npm ci` com Node.js 24 ou superior.
+2. Defina `DB_PATH` em um volume persistente privado e crie a pasta com acesso para o processo Node.
+3. Defina `OWNER_NAME`, `OWNER_EMAIL` e `OWNER_PASSWORD` (mínimo de 12 caracteres; até 72 bytes) no ambiente do servidor.
+4. Execute `npm run create-owner`. O comando não executa seeds e recusa criar outro proprietário se já existir administrador ativo.
+5. Remova `OWNER_PASSWORD` do ambiente. Cadastre produtos, categorias, marcas, dados do estabelecimento e regras comerciais reais.
+6. Revise o catálogo e as integrações; somente então habilite `PRODUCTION_DATA_VERIFIED=true` e `NODE_ENV=production`.
+
+`DATABASE_URL` ainda não seleciona PostgreSQL no servidor em execução. O esquema e o migrador PostgreSQL são ferramentas preparatórias; o runtime atual usa SQLite. Com SQLite, execute uma instância do servidor com volume local persistente. Não compartilhe o arquivo entre réplicas ou servidores por filesystem de rede.
+
+## Pedidos em conciliação
+
+O pedido, a reserva e o registro de idempotência são gravados antes da chamada ao gateway. Um timeout pode significar que a cobrança foi criada no provedor: a reserva é conservada e o cliente recebe o número do pedido. O mesmo envio não emite outra cobrança.
+
+Verifique esse número (`external_reference`) na conta do Mercado Pago. Confirme a transação pela API/webhook e investigue cobranças duplicadas. Enquanto a situação externa não estiver confirmada, não remova a reserva nem instrua o cliente a fazer outra compra. A automação de recuperação de transações incertas, expiração real e estorno continua pendente de implementação e homologação.
+
+## Backup e arquivos
+
+- Configure `BACKUP_DIR` e `UPLOADS_DIR` em volumes privados persistentes. No Dockerfile, os padrões são `/data/backups` e `/data/uploads`; o banco fica em `/data/construir.db`.
+- O backup JSON v3 inclui dados operacionais, usuários com hashes de senha, caixa e auditoria. É confidencial. Mantenha cópia externa protegida e política de retenção.
+- Restauração v3 substitui integralmente as tabelas incluídas, cria snapshot anterior, valida as referências e invalida sessões e tokens de redefinição. Execute em janela de manutenção. Não aceita backup JSON v2 incompleto.
+- Anexos de orçamento e fotos armazenados em arquivos precisam ser copiados separadamente com o diretório de uploads. O JSON não incorpora seus bytes.
+- A criação do snapshot anterior à restauração não constitui agendamento de backup. Configure a rotina externa e teste recuperação em uma instalação isolada.
+- Os bancos anteriormente versionados foram retirados da revisão atual; permanecem em commits antigos. Avalie o conteúdo exposto e troque credenciais afetadas antes de produção. Não houve reescrita do histórico.
+
+## Imagens do catálogo
+
+Imagens genéricas conhecidas de categorias são filtradas na loja. Na ausência de foto correspondente, a interface informa que a foto está indisponível. Suba fotografias corretas e autorizadas por SKU, preferencialmente WebP, pelo cadastro de imagens do produto. A aquisição e comprovação de licença das fotos continuam pendentes.

@@ -1,3 +1,4 @@
+import { lineTotalCents } from '../../../shared/commerce.ts';
 import React, { useEffect, useRef, useState } from 'react';
 import {
   ArrowLeft,
@@ -263,7 +264,7 @@ export function PdvPage({ onNavigate }: { onNavigate: (path: string) => void }) 
   }, [customerModal, custQuery]);
 
   const subtotalCents = cart.reduce(
-    (acc, line) => acc + Math.max(0, Math.round(line.product.effective_price_cents * line.qty) - line.discount_cents),
+    (acc, line) => acc + Math.max(0, lineTotalCents(line.product.effective_price_cents, line.qty) - line.discount_cents),
     0
   );
   const deliveryFeeCents = deliveryEnabled ? Math.round((Number(deliveryFeeReais.replace(',', '.')) || 0) * 100) : 0;
@@ -846,7 +847,7 @@ export function PdvPage({ onNavigate }: { onNavigate: (path: string) => void }) 
                       <span className="pr-2 text-[11px] font-semibold text-[var(--cor-texto-suave)]">{line.product.unit}</span>
                     </div>
                     <span className="sm:w-24 text-right font-bold text-sm font-mono-num text-[var(--cor-amarelo)] ml-auto sm:ml-0">
-                      {formatBRL(Math.round(line.product.effective_price_cents * line.qty) - line.discount_cents)}
+                      {formatBRL(lineTotalCents(line.product.effective_price_cents, line.qty) - line.discount_cents)}
                     </span>
                     <button
                       type="button"
@@ -1378,7 +1379,7 @@ export function PdvPage({ onNavigate }: { onNavigate: (path: string) => void }) 
             <span>Esta operação excede o limite do operador e requer senha gerencial.</span>
           </div>
           <input required type="email" value={mgrEmail} onChange={(e) => setMgrEmail(e.target.value)} placeholder="E-mail Gerente/Admin" className="w-full h-10 px-3 rounded-[8px] border border-[var(--cor-borda)] bg-white text-[var(--cor-texto)] text-sm" />
-          <input required type="password" value={mgrPass} onChange={(e) => setMgrPass(e.target.value)} placeholder="Senha Gerencial (teste: Gerente@123)" className="w-full h-10 px-3 rounded-[8px] border border-[var(--cor-borda)] bg-white text-[var(--cor-texto)] text-sm" />
+          <input required type="password" value={mgrPass} onChange={(e) => setMgrPass(e.target.value)} placeholder="Senha gerencial" className="w-full h-10 px-3 rounded-[8px] border border-[var(--cor-borda)] bg-white text-[var(--cor-texto)] text-sm" />
           <button type="submit" className="w-full h-10 rounded-[8px] bg-[var(--cor-primaria)] text-white font-bold cursor-pointer">Autorizar e Prosseguir</button>
         </form>
       </Modal>

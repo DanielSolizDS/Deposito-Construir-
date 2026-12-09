@@ -94,7 +94,7 @@ function extractToken(req: Request): string | null {
     for (const part of parts) {
       const [k, ...rest] = part.trim().split('=');
       if (k === SESSION_COOKIE_NAME) {
-        return decodeURIComponent(rest.join('='));
+        try { return decodeURIComponent(rest.join('=')); } catch { return null; }
       }
     }
   }

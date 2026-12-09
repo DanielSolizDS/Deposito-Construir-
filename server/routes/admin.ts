@@ -12,7 +12,7 @@ import { exportDatabaseJson, restoreDatabaseJson } from '../services/backupServi
 
 export const adminRouter = Router();
 
-const QUOTES_UPLOAD_DIR = path.resolve(process.cwd(), 'server', 'uploads', 'quotes');
+const QUOTES_UPLOAD_DIR = path.resolve(process.env.UPLOADS_DIR || path.join(process.cwd(), 'server', 'uploads'), 'quotes');
 
 // Todos os endpoints administrativos exigem usuário interno (não cliente)
 adminRouter.use(
@@ -104,39 +104,38 @@ adminRouter.get('/dashboard', (req: AuthRequest, res) => {
     if (item) item.pdv_cents = r.s;
   }
 
-  const catSales = db
-    .prepare(
-      `SELECT c.name, COALESCE(SUM(CASE WHEN o.payment_status='aprovado' AND o.status!='cancelado' THEN oi.total_cents ELSE 0 END), 0) as total_cents
-       FROM categories c
-       LEFT JOIN products p ON p.category_id = c.id
-       LEFT JOIN order_items oi ON oi.product_id = p.id
-       LEFT JOIN orders o ON o.id=oi.order_id
-       GROUP BY c.id
-       ORDER BY total_cents DESC LIMIT 8`
-    )
-    .all();
+  const catSales = db.prepare(`
+    SELECT c.name, SUM(lines.total_cents) total_cents FROM (
+      SELECT oi.product_id,oi.total_cents FROM order_items oi JOIN orders o ON o.id=oi.order_id
+      WHERE o.payment_status='aprovado' AND o.status!='cancelado' AND substr(o.created_at,1,10)>=?
+      UNION ALL
+      SELECT json_extract(item.value,'$.product_id'),json_extract(item.value,'$.total_cents')
+      FROM pdv_sales s,json_each(s.items_json) item WHERE s.status='concluida' AND substr(s.created_at,1,10)>=?
+    ) lines JOIN products p ON p.id=lines.product_id JOIN categories c ON c.id=p.category_id
+    GROUP BY c.id ORDER BY total_cents DESC LIMIT 8
+  `).all(startPeriod,startPeriod);
 
-  const paymentBreakdown = db
-    .prepare(
-      `SELECT COALESCE(payment_method, 'outros') as method, SUM(paid_cents) as total_cents, COUNT(*) as count
-       FROM financial_accounts WHERE type = 'receber' AND status != 'cancelado' AND paid_cents > 0
-       GROUP BY method ORDER BY total_cents DESC`
-    )
-    .all();
+  const paymentBreakdown = db.prepare(`
+    SELECT COALESCE(payment_method,'outros') method,SUM(paid_cents) total_cents,COUNT(*) count
+    FROM financial_accounts WHERE type='receber' AND status!='cancelado' AND paid_cents>0 AND substr(COALESCE(paid_at,created_at),1,10)>=?
+    GROUP BY method ORDER BY total_cents DESC
+  `).all(startPeriod);
 
-  const topProducts = db
-    .prepare('SELECT id, name, sku, unit, price_cents, stock_qty, reserved_qty, sales_count FROM products WHERE active = 1 ORDER BY sales_count DESC LIMIT 6')
-    .all();
-
-  const stagnantProducts = db
-    .prepare(
-      'SELECT id, name, sku, unit, stock_qty, reserved_qty, cost_cents, price_cents, sales_count FROM products WHERE active = 1 AND stock_qty > 0 ORDER BY sales_count ASC, stock_qty DESC LIMIT 6'
-    )
-    .all();
+  const productActivity = `WITH activity AS (
+    SELECT oi.product_id,oi.order_id, 'online' channel FROM order_items oi JOIN orders o ON o.id=oi.order_id
+    WHERE o.status!='cancelado' AND o.payment_status='aprovado' AND substr(o.created_at,1,10)>=?
+    UNION ALL
+    SELECT json_extract(item.value,'$.product_id'),s.id,'pdv' FROM pdv_sales s,json_each(s.items_json) item
+    WHERE s.status='concluida' AND substr(s.created_at,1,10)>=?
+  ), counts AS (SELECT product_id,COUNT(DISTINCT channel||':'||order_id) sales_count FROM activity GROUP BY product_id)
+  SELECT p.id,p.name,p.sku,p.unit,p.price_cents,p.cost_cents,p.stock_qty,p.reserved_qty,COALESCE(counts.sales_count,0) sales_count
+  FROM products p LEFT JOIN counts ON counts.product_id=p.id WHERE p.active=1`;
+  const topProducts=db.prepare(productActivity+' AND COALESCE(counts.sales_count,0)>0 ORDER BY sales_count DESC LIMIT 6').all(startPeriod,startPeriod);
+  const stagnantProducts=db.prepare(productActivity+' AND p.stock_qty>0 ORDER BY sales_count ASC,p.stock_qty DESC LIMIT 6').all(startPeriod,startPeriod);
 
   const topOperators = db
-    .prepare("SELECT operator_name as name, COUNT(*) as count, SUM(total_cents) as total_cents FROM pdv_sales WHERE status = 'concluida' GROUP BY operator_name ORDER BY total_cents DESC LIMIT 5")
-    .all();
+    .prepare("SELECT operator_name as name, COUNT(*) as count, SUM(total_cents) as total_cents FROM pdv_sales WHERE status = 'concluida' AND substr(created_at,1,10)>=? GROUP BY operator_name ORDER BY total_cents DESC LIMIT 5")
+    .all(startPeriod);
 
   const mySalesCount =
     req.user!.role === 'vendedor'
@@ -144,6 +143,8 @@ adminRouter.get('/dashboard', (req: AuthRequest, res) => {
       : null;
 
   res.json({
+    updated_at: new Date().toISOString(),
+    period: {start:startPeriod,end:todayStr},
     kpis: {
       sales_today_cents: onlineToday.s + pdvToday.s,
       sales_today_count: onlineToday.c + pdvToday.c,
@@ -170,7 +171,7 @@ adminRouter.get('/dashboard', (req: AuthRequest, res) => {
   });
 });
 
-adminRouter.get('/notifications', (_req, res) => {
+adminRouter.get('/notifications', (req: AuthRequest, res) => {
   const lowStock = db
     .prepare('SELECT id, name, sku, stock_qty, reserved_qty, min_stock FROM products WHERE active = 1 AND (stock_qty - reserved_qty) <= min_stock LIMIT 8')
     .all();
@@ -182,11 +183,11 @@ adminRouter.get('/notifications', (_req, res) => {
     .prepare("SELECT id, description, amount_cents, due_date, status FROM financial_accounts WHERE type = 'pagar' AND status IN ('pendente','parcial','vencido') AND due_date <= ? ORDER BY due_date ASC LIMIT 8")
     .all(dueSoonCutoff);
   const unreadContacts = db.prepare("SELECT COUNT(*) as c FROM contact_messages WHERE status = 'novo'").get() as { c: number };
-  res.json({ lowStock, pendingOrders, bills, unreadContacts: unreadContacts.c });
+  res.json({lowStock, pendingOrders, bills: ['proprietario','admin','gerente','financeiro','caixa'].includes(req.user!.role)?bills:[], unreadContacts:['proprietario','admin','gerente','vendedor'].includes(req.user!.role)?unreadContacts.c:0});
 });
 
 // 2. PRODUTOS
-adminRouter.get('/products', (req, res) => {
+adminRouter.get('/products', requireRole('proprietario','admin','gerente','estoquista','vendedor'), (req, res) => {
   const q = String(req.query.q || '').trim().toLowerCase();
   const cat = req.query.category_id ? Number(req.query.category_id) : null;
   const activeFilter = req.query.active !== undefined ? Number(req.query.active) : null;
@@ -422,7 +423,7 @@ adminRouter.post('/products/import-csv', requireRole('proprietario', 'admin', 'g
 });
 
 // 3. CATEGORIAS, SUBCATEGORIAS E MARCAS
-adminRouter.get('/categories', (_req, res) => {
+adminRouter.get('/categories', requireRole('proprietario','admin','gerente','estoquista'), (_req, res) => {
   res.json({
     categories: db.prepare('SELECT * FROM categories ORDER BY sort_order ASC').all(),
     brands: db.prepare('SELECT * FROM brands ORDER BY name ASC').all(),
@@ -475,7 +476,7 @@ adminRouter.post('/brands', requireRole('proprietario', 'admin', 'gerente', 'est
 });
 
 // 4. ESTOQUE, INVENTÁRIO E ALERTAS DE REPOSIÇÃO
-adminRouter.get('/inventory', (_req, res) => {
+adminRouter.get('/inventory', requireRole('proprietario','admin','gerente','estoquista','vendedor'), (_req, res) => {
   const products = db
     .prepare(
       `SELECT p.id, p.name, p.sku, p.unit, p.stock_qty, p.reserved_qty, p.min_stock, p.cost_cents, p.price_cents, p.sales_count, c.name as category_name
@@ -608,7 +609,7 @@ adminRouter.post('/inventory/move', requireRole('proprietario', 'admin', 'gerent
 });
 
 // 5. PEDIDOS ONLINE (LISTA ADMIN)
-adminRouter.get('/orders', (req, res) => {
+adminRouter.get('/orders', requireRole('proprietario','admin','gerente','estoquista','vendedor','caixa','entregador'), (req, res) => {
   releaseExpiredOrders();
   const status = req.query.status ? String(req.query.status) : '';
   const rows = status
@@ -624,12 +625,12 @@ adminRouter.get('/orders', (req, res) => {
 });
 
 // 6. CLIENTES E FIADO
-adminRouter.get('/customers', (_req, res) => {
+adminRouter.get('/customers', requireRole('proprietario','admin','gerente','financeiro','vendedor','caixa'), (_req, res) => {
   const customers = db.prepare('SELECT * FROM customers ORDER BY name ASC').all();
   res.json({ customers });
 });
 
-adminRouter.post('/customers', (req: AuthRequest, res) => {
+adminRouter.post('/customers', requireRole('proprietario','admin','gerente','financeiro','vendedor','caixa'), (req: AuthRequest, res) => {
   const b = req.body || {};
   const name = String(b.name || '').trim();
   const doc = String(b.document || '').trim();
@@ -656,7 +657,7 @@ adminRouter.post('/customers', (req: AuthRequest, res) => {
   res.status(201).json({ id: Number(r.lastInsertRowid), message: 'Cliente cadastrado com sucesso.' });
 });
 
-adminRouter.put('/customers/:id', (req, res) => {
+adminRouter.put('/customers/:id', requireRole('proprietario','admin','gerente','financeiro','vendedor','caixa'), (req, res) => {
   const id = Number(req.params.id);
   const b = req.body || {};
   db.prepare(
@@ -696,7 +697,7 @@ adminRouter.post('/customers/:id/pay-debt', requireRole('proprietario', 'admin',
 
     let rem = pay;
     const openAccs = db
-      .prepare("SELECT * FROM financial_accounts WHERE customer_id = ? AND type = 'receber' AND status IN ('pendente','parcial','vencido') ORDER BY due_date ASC")
+      .prepare("SELECT * FROM financial_accounts WHERE customer_id = ? AND type = 'receber' AND ref_type='pdv_sale' AND payment_method='fiado' AND status IN ('pendente','parcial','vencido') ORDER BY due_date ASC")
       .all(id) as Array<{ id: number; amount_cents: number; paid_cents: number }>;
 
     const nowIso = new Date().toISOString();
@@ -820,7 +821,7 @@ adminRouter.post('/purchases/:id/receive', requireRole('proprietario', 'admin', 
 });
 
 // 8. ENTREGAS, FROTA, MOTORISTAS E FRETE
-adminRouter.get('/deliveries', (_req, res) => {
+adminRouter.get('/deliveries', requireRole('proprietario','admin','gerente','estoquista','vendedor','entregador'), (_req, res) => {
   const deliveries = db.prepare('SELECT * FROM deliveries ORDER BY id DESC').all();
   const freightRules = db.prepare('SELECT * FROM freight_rules ORDER BY cep_start ASC').all();
   const vehicles = db.prepare('SELECT * FROM vehicles ORDER BY id DESC').all();
@@ -1042,12 +1043,14 @@ adminRouter.post('/financial/:id/settle', requireRole('proprietario', 'admin', '
   const id = Number(req.params.id);
   const amountCents = Math.round(Number(req.body?.amount_cents || 0));
   const acc = db.prepare('SELECT * FROM financial_accounts WHERE id = ?').get(id) as
-    | { id: number; amount_cents: number; paid_cents: number; customer_id: number | null; type: string }
+    | { id: number; amount_cents: number; paid_cents: number; customer_id: number | null; type: string; ref_type: string; ref_id: number; status: string }
     | undefined;
   if (!acc || !Number.isFinite(amountCents) || amountCents <= 0) {
     res.status(400).json({ error: 'Lançamento inválido ou valor incorreto.' });
     return;
   }
+  if (acc.status === 'cancelado') { res.status(409).json({error:'Lançamento cancelado não pode receber baixa.'}); return; }
+  if (acc.ref_type === 'order') { res.status(409).json({error:'Pagamento de pedido online deve ser confirmado pelo fluxo do pedido e pelo gateway.'}); return; }
   const newPaid = Math.min(acc.amount_cents, acc.paid_cents + amountCents);
   const newStatus = newPaid >= acc.amount_cents ? 'pago' : 'parcial';
   const nowIso = new Date().toISOString();
@@ -1059,9 +1062,9 @@ adminRouter.post('/financial/:id/settle', requireRole('proprietario', 'admin', '
       newStatus === 'pago' ? nowIso : null,
       id
     );
-    if (acc.type === 'receber' && acc.customer_id) {
+    if (acc.type === 'receber' && acc.customer_id && acc.ref_type === 'pdv_sale') {
       db.prepare('UPDATE customers SET debt_balance_cents = MAX(0, debt_balance_cents - ?) WHERE id = ?').run(
-        amountCents,
+        newPaid - acc.paid_cents,
         acc.customer_id
       );
     }
@@ -1288,7 +1291,7 @@ adminRouter.post('/fiscal/emit', requireRole('proprietario', 'admin', 'gerente',
 });
 
 // 12. RELATÓRIOS COMPLETOS
-adminRouter.get('/reports', (req, res) => {
+adminRouter.get('/reports', requireRole('proprietario','admin','gerente','financeiro'), (req, res) => {
   const start = String(req.query.start || new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10));
   const end = String(req.query.end || new Date().toISOString().slice(0, 10));
 

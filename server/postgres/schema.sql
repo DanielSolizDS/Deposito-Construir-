@@ -420,6 +420,7 @@ CREATE TABLE IF NOT EXISTS notification_logs (
 );
 
 CREATE TABLE IF NOT EXISTS idempotency_keys (
+  request_hash TEXT NOT NULL DEFAULT '',
   key TEXT PRIMARY KEY,
   scope TEXT NOT NULL,
   response_json JSONB NOT NULL,

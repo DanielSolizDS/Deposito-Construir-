@@ -9,7 +9,7 @@ export function QuotePage({ settings }: { settings: Record<string, any> }) {
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('');
-  const [itemsText, setItemsText] = useState('');
+  const [itemsText, setItemsText] = useState(()=>{try{return sessionStorage.getItem('dc-quote-calculation')||''}catch{return ''}});
   const [message, setMessage] = useState('');
   const [fileName, setFileName] = useState('');
   const [attachmentBase64, setAttachmentBase64] = useState<string | null>(null);
@@ -54,6 +54,7 @@ export function QuotePage({ settings }: { settings: Record<string, any> }) {
         }),
       });
       setSent(true);
+      try { sessionStorage.removeItem('dc-quote-calculation'); } catch {}
     } catch (e2) {
       setErr(e2 instanceof Error ? e2.message : 'Erro ao enviar orçamento.');
     } finally {
@@ -215,7 +216,7 @@ export function AboutPage() {
 
 export function ContactPage({ settings }: { settings: Record<string, any> }) {
   const company = settings.company || {};
-  const addressText = company.address || 'Av. Brasil, 1450 — Distrito Industrial, São Paulo - SP';
+  const addressText = company.address || 'Endereço a confirmar com a loja';
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
@@ -258,19 +259,20 @@ export function ContactPage({ settings }: { settings: Record<string, any> }) {
           </div>
           <div className="flex items-center gap-2.5">
             <Phone className="w-5 h-5 text-[var(--cor-primaria)] shrink-0" />
-            <span>{company.phone || '(11) 4002-8922'}</span>
+            <span>{company.phone || 'Telefone não informado'}</span>
           </div>
           <div className="flex items-center gap-2.5">
             <Mail className="w-5 h-5 text-[var(--cor-primaria)] shrink-0" />
-            <span>{company.email || 'contato@depositoconstruir.com.br'}</span>
+            <span>{company.email || 'E-mail não informado'}</span>
           </div>
         </div>
         <div className="h-48 rounded-[8px] bg-[var(--cor-fundo)] border border-[var(--cor-borda)] flex flex-col items-center justify-center text-center p-4 gap-2">
           <MapPin className="w-8 h-8 text-[var(--cor-primaria)]" />
           <div className="text-sm font-semibold">Depósito Construir — Loja e Centro de Distribuição</div>
-          <div className="text-xs text-[var(--cor-texto-suave)]">Estacionamento amplo e carga rápida para caminhões e utilitários</div>
+          <div className="text-xs text-[var(--cor-texto-suave)]">Consulte horários e condições de acesso antes da visita.</div>
           <a
-            href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(addressText)}`}
+            href={company.address ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(addressText)}` : undefined}
+            aria-disabled={!company.address}
             target="_blank"
             rel="noreferrer"
             className="text-xs font-semibold text-[var(--cor-primaria)] hover:underline"

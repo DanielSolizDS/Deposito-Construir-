@@ -4,6 +4,9 @@ import { db } from '../db.ts';
 import { type AuthRequest, getEffectivePriceCents, logAudit, requireAuth, requireRole } from '../auth.ts';
 import { emitFiscalDocument } from '../services/fiscalService.ts';
 
+import { addQuantity, lineTotalCents, validateQuantity } from '../../shared/commerce.ts';
+import { requestIdentity } from '../services/idempotency.ts';
+
 export const pdvRouter = Router();
 
 pdvRouter.use(requireAuth, requireRole('proprietario', 'admin', 'gerente', 'vendedor', 'caixa'));
@@ -271,14 +274,15 @@ pdvRouter.get('/quotes-pending', (_req, res) => {
 });
 
 pdvRouter.post('/sales', async (req: AuthRequest, res) => {
-  const idempKey = req.headers['idempotency-key'] ? String(req.headers['idempotency-key']).trim().slice(0, 128) : '';
+  let identity: ReturnType<typeof requestIdentity>;
+  try { identity = requestIdentity(req, 'pdv:sales:create'); }
+  catch (error) { res.status(400).json({error:(error as Error).message}); return; }
+  const { key: idempKey, hash: requestHash } = identity;
   if (idempKey) {
-    const existingIdemp = db
-      .prepare("SELECT response_json, status_code FROM idempotency_keys WHERE key = ? AND scope = 'pdv:sales:create'")
-      .get(idempKey) as { response_json: string; status_code: number } | undefined;
-    if (existingIdemp) {
-      res.status(existingIdemp.status_code).json(JSON.parse(existingIdemp.response_json));
-      return;
+    const existing = db.prepare("SELECT response_json,status_code,request_hash FROM idempotency_keys WHERE key=? AND scope='pdv:sales:create'").get(idempKey) as {response_json:string;status_code:number;request_hash:string}|undefined;
+    if (existing) {
+      if (existing.request_hash !== requestHash) { res.status(409).json({error:'Esta chave já foi usada em outra venda.'}); return; }
+      res.status(existing.status_code).json(JSON.parse(existing.response_json)); return;
     }
   }
 
@@ -296,6 +300,15 @@ pdvRouter.post('/sales', async (req: AuthRequest, res) => {
   const quoteRequestId = req.body?.quote_request_id ? Number(req.body.quote_request_id) : null;
   const fiscalDocType = req.body?.fiscal_doc_type === 'NFC-e' ? 'NFC-e' : 'CUPOM_NAO_FISCAL';
 
+  const allowedMethods = new Set(['dinheiro','pix','pix_maquininha','debito','credito','fiado','vale']);
+  const methods = new Set<string>();
+  for (const pay of payments) {
+    if (!allowedMethods.has(pay?.method) || !Number.isSafeInteger(pay.amount_cents) || pay.amount_cents <= 0 || methods.has(pay.method)) {
+      res.status(400).json({error:'Pagamento inválido. Informe centavos inteiros positivos e uma linha por forma de pagamento.'}); return;
+    }
+    methods.add(pay.method);
+  }
+  if (!Number.isSafeInteger(discountCents) || items.length > 200) { res.status(400).json({error:'Valor ou quantidade de itens inválida.'}); return; }
   if (items.length === 0) {
     res.status(400).json({ error: 'Adicione ao menos um item na venda.' });
     return;
@@ -333,8 +346,9 @@ pdvRouter.post('/sales', async (req: AuthRequest, res) => {
         total_cents: number;
       }> = [];
 
+      const requestedByProduct = new Map<number,number>();
       for (const it of items) {
-        const prod = db.prepare('SELECT * FROM products WHERE id = ? AND active = 1').get(Number(it.product_id)) as
+        const prod = db.prepare('SELECT * FROM products WHERE id = ? AND active = 1 AND sell_pdv = 1').get(Number(it.product_id)) as
           | {
               id: number;
               name: string;
@@ -356,22 +370,22 @@ pdvRouter.post('/sales', async (req: AuthRequest, res) => {
         if (!prod) throw new Error('Produto não encontrado ou inativo.');
 
         const qty = Number(it.qty || 0);
-        if (!Number.isFinite(qty) || qty <= 0) throw new Error(`Quantidade inválida para ${prod.name}.`);
-        if (!prod.allow_fraction && !Number.isInteger(qty)) {
-          throw new Error(`${prod.name} não permite quantidade fracionada.`);
-        }
+        validateQuantity(prod, qty);
+        const totalQty = addQuantity(requestedByProduct.get(prod.id) || 0, qty);
+        requestedByProduct.set(prod.id, totalQty);
 
         if (status === 'concluida') {
-          const available = prod.stock_qty - prod.reserved_qty;
-          if (!prod.allow_negative_stock && available < qty) {
+          const available = Math.round((prod.stock_qty - prod.reserved_qty) * 100) / 100;
+          if (!prod.allow_negative_stock && available < totalQty) {
             throw new Error(`Estoque insuficiente para "${prod.name}". Disponível: ${Math.max(0, available)} ${prod.unit}.`);
           }
         }
 
         const unitPrice = getEffectivePriceCents(prod);
         const itemDisc = Math.max(0, Math.round(Number(it.discount_cents || 0)));
-        const gross = Math.round(unitPrice * qty);
-        const lineTotal = Math.max(0, gross - itemDisc);
+        const gross = lineTotalCents(unitPrice, qty);
+        if (!Number.isSafeInteger(itemDisc) || itemDisc > gross) throw new Error('Desconto de item inválido.');
+        const lineTotal = gross - itemDisc;
         subtotalCents += lineTotal;
         resolvedItems.push({
           product_id: prod.id,
@@ -415,7 +429,8 @@ pdvRouter.post('/sales', async (req: AuthRequest, res) => {
       }
 
       const deliveryFee = deliveryData?.enabled ? Math.max(0, Math.round(Number(deliveryData.fee_cents || 0))) : 0;
-      const totalCents = Math.max(0, subtotalCents - discountCents + deliveryFee);
+      const totalCents = subtotalCents - discountCents + deliveryFee;
+      if (!Number.isSafeInteger(totalCents) || totalCents < 0 || !Number.isSafeInteger(deliveryFee)) throw new Error('Total da venda inválido.');
 
       let customerName = 'Consumidor Final';
       let customerPhone = '';
@@ -431,6 +446,7 @@ pdvRouter.post('/sales', async (req: AuthRequest, res) => {
       let changeCents = 0;
       if (status === 'concluida') {
         const paidSum = payments.reduce((acc: number, p: { amount_cents?: number }) => acc + Math.round(Number(p.amount_cents || 0)), 0);
+        if (!Number.isSafeInteger(paidSum)) throw new Error('Total de pagamentos inválido.');
         if (paidSum < totalCents) {
           throw new Error(`Valor pago (R$ ${(paidSum / 100).toFixed(2)}) é menor que o total da venda (R$ ${(totalCents / 100).toFixed(2)}).`);
         }
@@ -438,6 +454,8 @@ pdvRouter.post('/sales', async (req: AuthRequest, res) => {
         if (paidSum > totalCents) {
           if (!hasCash) throw new Error('Pagamentos eletrônicos não podem exceder o valor total da venda.');
           changeCents = paidSum - totalCents;
+          const cashPaid = payments.find((p: {method:string}) => p.method === 'dinheiro')?.amount_cents || 0;
+          if (changeCents > cashPaid) throw new Error('O troco não pode exceder o dinheiro recebido.');
         }
 
         // Validar Fiado
@@ -520,7 +538,7 @@ pdvRouter.post('/sales', async (req: AuthRequest, res) => {
       if (status === 'concluida') {
         for (const it of resolvedItems) {
           const p = db.prepare('SELECT stock_qty FROM products WHERE id = ?').get(it.product_id) as { stock_qty: number };
-          const newBal = p.stock_qty - it.qty;
+          const newBal = Math.round((p.stock_qty - it.qty) * 100) / 100;
           db.prepare('UPDATE products SET stock_qty = ?, sales_count = sales_count + 1 WHERE id = ?').run(newBal, it.product_id);
           db.prepare(
             `INSERT INTO stock_movements (product_id, type, qty, prev_balance, new_balance, reason, user_id, user_name, origin, ref_id)
@@ -583,6 +601,7 @@ pdvRouter.post('/sales', async (req: AuthRequest, res) => {
         ip: req.ip,
       });
 
+      if (idempKey) db.prepare('INSERT INTO idempotency_keys (key,scope,response_json,status_code,request_hash) VALUES (?,?,?,409,?)').run(idempKey,'pdv:sales:create',JSON.stringify({error:'Venda registrada. Aguarde a emissão do comprovante e consulte o histórico antes de tentar novamente.'}),requestHash);
       return {
         saleId,
         saleNumber,
@@ -629,11 +648,7 @@ pdvRouter.post('/sales', async (req: AuthRequest, res) => {
     };
 
     if (idempKey) {
-      db.prepare('INSERT OR REPLACE INTO idempotency_keys (key, scope, response_json, status_code) VALUES (?, ?, ?, 201)').run(
-        idempKey,
-        'pdv:sales:create',
-        JSON.stringify(payload)
-      );
+      db.prepare('UPDATE idempotency_keys SET response_json=?,status_code=201 WHERE key=?').run(JSON.stringify(payload),idempKey);
     }
 
     res.status(201).json(payload);
@@ -697,7 +712,7 @@ pdvRouter.post('/sales/:id/cancel', (req: AuthRequest, res) => {
       const items = JSON.parse(sale.items_json || '[]') as Array<{ product_id: number; qty: number }>;
       for (const it of items) {
         const p = db.prepare('SELECT stock_qty FROM products WHERE id = ?').get(it.product_id) as { stock_qty: number };
-        db.prepare('UPDATE products SET stock_qty = stock_qty + ? WHERE id = ?').run(it.qty, it.product_id);
+        db.prepare('UPDATE products SET stock_qty = ROUND(stock_qty + ?, 2) WHERE id = ?').run(it.qty, it.product_id);
         db.prepare(
           `INSERT INTO stock_movements (product_id, type, qty, prev_balance, new_balance, reason, user_id, user_name, origin, ref_id)
            VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'pdv', ?)`

@@ -17,6 +17,7 @@ import { ErrorState, SkeletonGrid } from '../../components/UI.tsx';
 import type { AdminModuleKey } from './AdminLayout.tsx';
 
 interface DashboardData {
+  updated_at:string;
   kpis: {
     sales_today_cents: number;
     sales_today_count: number;
@@ -61,7 +62,7 @@ export function AdminDashboard({
     try {
       const res = await apiFetch<DashboardData>(`/api/admin/dashboard?days=${days}`);
       setData(res);
-      setLastUpdated(new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}));
+      setLastUpdated(new Date(res.updated_at).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo'}));
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Erro ao carregar dashboard.');
     } finally {
@@ -207,7 +208,7 @@ export function AdminDashboard({
 
         {/* Formas de Pagamento */}
         <div className="lg:col-span-4 bg-[var(--cor-branco)] border border-[var(--cor-borda)] rounded-[8px] p-5">
-          <h2 className="text-sm font-bold mb-4">Recebimentos por forma de pagamento</h2>
+          <h2 className="text-sm font-bold mb-4">Recebimentos no período por pagamento</h2>
           <div className="space-y-3">
             {data.payment_breakdown.map((pm) => {
               const totalAll = data.payment_breakdown.reduce((a, b) => a + b.total_cents, 0) || 1;
@@ -230,10 +231,11 @@ export function AdminDashboard({
         </div>
       </div>
 
+      <p className="text-xs text-[var(--cor-texto-suave)]">Gráficos por período. Categorias exibem valores dos itens antes dos descontos gerais do pedido. Indicadores de hoje, mês e ano mantêm os períodos indicados.</p>
       {/* Categorias + Rankings + Estoque Parado */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
         <div className="bg-[var(--cor-branco)] border border-[var(--cor-borda)] rounded-[8px] p-5">
-          <h2 className="text-sm font-bold mb-4">Vendas pagas por categoria (online)</h2>
+          <h2 className="text-sm font-bold mb-4">Itens por categoria · loja + PDV</h2>
           <div className="space-y-2.5">
             {data.category_sales.map((c) => {
               const pct = Math.round((c.total_cents / maxCatVal) * 100);

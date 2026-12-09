@@ -192,6 +192,8 @@ describe('Suite E2E — Depósito Construir', () => {
     const custPdv = await api('/api/pdv/register/current', { token: customerToken });
     assert.equal(custPdv.status, 403);
 
+    assert.equal((await api('/api/admin/reports', {token:vendedorToken})).status,403,'Vendedor não deve acessar relatório financeiro completo');
+
     // RBAC granular: estoquista acessa estoque mas não usuários
     const estInv = await api('/api/admin/inventory', { token: estoquistaToken });
     assert.equal(estInv.status, 200);
@@ -307,13 +309,13 @@ describe('Suite E2E — Depósito Construir', () => {
     const withToken = await api(`/api/orders/${createdOrder.order_number}?token=${createdOrder.lookup_token}`);
     assert.equal(withToken.status, 200);
 
-    // Webhook com assinatura inválida deve retornar 401
+    // Webhook real deve permanecer desativado em sandbox
     const badWebhook = await api('/api/webhooks/payments/mercadopago', {
       method: 'POST',
       headers: { 'x-webhook-signature': 'assinatura-falsa' },
       body: { order_number: createdOrder.order_number, status: 'approved' },
     });
-    assert.equal(badWebhook.status, 401);
+    assert.equal(badWebhook.status, 403);
 
     // Confirmação sandbox com token
     const confirm = await api(`/api/orders/${createdOrder.id}/confirm-payment`, {
@@ -467,6 +469,15 @@ describe('Suite E2E — Depósito Construir', () => {
 
     const checkStock = await api(`/api/public/products/${sampleIntProductId}`);
     assert.equal((checkStock.json.product as { available_stock: number }).available_stock, sampleIntProductStock);
+
+    // Linhas duplicadas não podem exceder o estoque agregado.
+    const duplicateLines = await api('/api/pdv/sales', {
+      method:'POST',token:caixaToken,
+      body:{status:'concluida',items:[{product_id:sampleIntProductId,qty:sampleIntProductStock},{product_id:sampleIntProductId,qty:sampleIntProductStock}],payments:[{method:'dinheiro',amount_cents:unitPrice*sampleIntProductStock*2}]},
+    });
+    assert.equal(duplicateLines.status,400);
+    const invalidPayment = await api('/api/pdv/sales', {method:'POST',token:caixaToken,body:{status:'concluida',items:[{product_id:sampleIntProductId,qty:1}],payments:[{method:'pix',amount_cents:-1}]}});
+    assert.equal(invalidPayment.status,400);
 
     // Fechamento do caixa
     const curAfter = await api('/api/pdv/register/current', { token: caixaToken });

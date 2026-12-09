@@ -61,7 +61,7 @@ export const ADMIN_NAV_ITEMS: NavItem[] = [
   { key: 'entregas', label: 'Entregas e Frete', icon: Truck, roles: ['proprietario', 'admin', 'gerente', 'estoquista', 'vendedor', 'entregador'] },
   { key: 'financeiro', label: 'Financeiro', icon: DollarSign, roles: ['proprietario', 'admin', 'gerente', 'financeiro', 'caixa'] },
   { key: 'marketing', label: 'Marketing e Orçamentos', icon: Tag, roles: ['proprietario', 'admin', 'gerente', 'vendedor'] },
-  { key: 'relatorios', label: 'Relatórios', icon: BarChart3, roles: ['proprietario', 'admin', 'gerente', 'financeiro', 'vendedor', 'caixa', 'estoquista'] },
+  { key: 'relatorios', label: 'Relatórios', icon: BarChart3, roles: ['proprietario', 'admin', 'gerente', 'financeiro'] },
   { key: 'configuracoes', label: 'Configurações', icon: Settings, roles: ['proprietario', 'admin', 'gerente'] },
   { key: 'auditoria', label: 'Auditoria', icon: Shield, roles: ['proprietario', 'admin', 'gerente'] },
 ];

@@ -10,13 +10,13 @@ export function AdminLoginPage({ onNavigate }: { onNavigate: (path: string) => v
   const [err, setErr] = useState('');
   const [loading, setLoading] = useState(false);
 
-  const testAccounts = [
+  const testAccounts = import.meta.env.DEV ? [
     { role: 'Administrador', email: 'admin@depositoconstruir.com.br', pass: 'Admin@123' },
     { role: 'Gerente', email: 'gerente@depositoconstruir.com.br', pass: 'Gerente@123' },
     { role: 'Vendedor', email: 'vendedor@depositoconstruir.com.br', pass: 'Vendedor@123' },
     { role: 'Caixa (PDV)', email: 'caixa@depositoconstruir.com.br', pass: 'Caixa@123' },
     { role: 'Estoquista', email: 'estoquista@depositoconstruir.com.br', pass: 'Estoque@123' },
-  ];
+  ] : [];
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -112,7 +112,7 @@ export function AdminLoginPage({ onNavigate }: { onNavigate: (path: string) => v
             </button>
           </form>
 
-          <div className="mt-6 pt-5 border-t border-[var(--cor-borda)]">
+          {testAccounts.length>0 && <div className="mt-6 pt-5 border-t border-[var(--cor-borda)]">
             <div className="flex items-center gap-1.5 text-xs font-semibold text-[var(--cor-texto-suave)] mb-2.5">
               <ShieldCheck className="w-4 h-4 text-[var(--cor-sucesso)]" />
               Perfis de Teste (clique para preencher):
@@ -134,7 +134,7 @@ export function AdminLoginPage({ onNavigate }: { onNavigate: (path: string) => v
                 </button>
               ))}
             </div>
-          </div>
+          </div>}
         </div>
       </div>
     </div>

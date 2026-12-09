@@ -1,3 +1,4 @@
+import { lineTotalCents } from '../../shared/commerce.ts';
 import { Router } from 'express';
 import fs from 'fs';
 import path from 'path';
@@ -9,7 +10,7 @@ import { getGatewayStatus, onlinePaymentAvailable } from '../services/paymentGat
 
 export const publicRouter = Router();
 
-const QUOTES_UPLOAD_DIR = path.resolve(process.cwd(), 'server', 'uploads', 'quotes');
+const QUOTES_UPLOAD_DIR = path.resolve(process.env.UPLOADS_DIR || path.join(process.cwd(), 'server', 'uploads'), 'quotes');
 
 function detectMimeByMagicBytes(buf: Buffer): { mime: string; ext: string } | null {
   if (buf.length < 4) return null;
@@ -88,7 +89,7 @@ function formatProduct(row: Record<string, unknown>) {
     brand_name: p.brand_name || '',
     description: p.description,
     specs: JSON.parse(p.specs_json || '{}'),
-    images: JSON.parse(p.images_json || '[]'),
+    images: (JSON.parse(p.images_json || '[]') as string[]).filter(url=>typeof url==='string' && !url.startsWith('svg-cat:') && !(url.includes('/prod_') && /_\d{13}\.jpg$/.test(url))),
     unit: p.unit,
     conversion_factor: p.conversion_factor,
     conversion_label: p.conversion_label,
@@ -496,7 +497,8 @@ publicRouter.post('/coupons/validate', (req, res) => {
     if (!prod) continue;
     const qty = Math.max(0, Number(item.qty || 0));
     if (!Number.isFinite(qty) || qty <= 0) continue;
-    const lineCents = Math.round(getEffectivePriceCents(prod) * qty);
+    let lineCents: number;
+    try { lineCents=lineTotalCents(getEffectivePriceCents(prod),qty); } catch {res.status(400).json({error:'Quantidade inválida no cupom.'});return;}
     totalSubtotal += lineCents;
     if (allowedCategories.length === 0 || allowedCategories.includes(prod.category_id)) {
       eligibleSubtotal += lineCents;

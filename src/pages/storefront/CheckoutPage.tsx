@@ -1,3 +1,4 @@
+import { lineTotalCents } from '../../../shared/commerce.ts';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Check,
@@ -69,9 +70,12 @@ export function CheckoutPage({
   const [copiedPix, setCopiedPix] = useState(false);
   const [confirmingSandbox, setConfirmingSandbox] = useState(false);
   const [shippingWeightKg, setShippingWeightKg] = useState(0);
-  const idempotencyRef = useRef<string>(
-    typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `ord_${Date.now()}_${Math.random()}`
-  );
+  const idempotencyRef = useRef<string>('');
+  if (!idempotencyRef.current) {
+    try { idempotencyRef.current = sessionStorage.getItem('dc-pending-checkout-key') || crypto.randomUUID(); }
+    catch { idempotencyRef.current = crypto.randomUUID(); }
+  }
+
 
   const savedAddresses = useMemo<Address[]>(() => {
     try {
@@ -222,6 +226,7 @@ export function CheckoutPage({
     if(paymentMethod!=='retirada'&&!onlineAvailable){setFormErr('O pagamento online está indisponível. Nenhuma cobrança será emitida.');return;}
     setSubmitting(true);
     try {
+      sessionStorage.setItem('dc-pending-checkout-key', idempotencyRef.current);
       const res = await apiFetch<{
         order: Order;
         items: any[];
@@ -233,6 +238,7 @@ export function CheckoutPage({
         },
         body: JSON.stringify({
           items: items.map((i) => ({ product_id: i.product.id, qty: i.qty })),
+          expected_total_cents: finalTotal,
           customer_name: custName,
           customer_document: custDoc,
           customer_phone: custPhone,
@@ -248,9 +254,14 @@ export function CheckoutPage({
       setGatewayInfo(res.gateway || null);
       idempotencyRef.current =
         typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `ord_${Date.now()}_${Math.random()}`;
+      try { sessionStorage.removeItem('dc-pending-checkout-key'); } catch {}
       clearCart();
       setStep(5);
     } catch (err) {
+      if ((err as Error & {status?:number}).status === 400) {
+        idempotencyRef.current = crypto.randomUUID();
+        try { sessionStorage.removeItem('dc-pending-checkout-key'); } catch {}
+      }
       setFormErr(err instanceof Error ? err.message : 'Não foi possível concluir o pedido.');
     } finally {
       setSubmitting(false);
@@ -389,7 +400,7 @@ export function CheckoutPage({
           <div className="flex flex-wrap items-center justify-center gap-3">
             <a
               href={buildWhatsAppLink(
-                settings.company?.whatsapp || '5511912848698',
+                settings.company?.whatsapp || '',
                 `Olá! Acabei de realizar o pedido ${createdOrder.order_number} no valor de ${formatBRL(createdOrder.total_cents)}.`
               )}
               target="_blank"
@@ -453,7 +464,7 @@ export function CheckoutPage({
                           <span className="pr-2.5 text-xs font-semibold text-[var(--cor-texto-suave)]">{item.product.unit}</span>
                         </div>
                         <span className="text-sm font-bold sm:w-24 text-right tabular-nums ml-auto sm:ml-0">
-                          {formatBRL(Math.round(item.product.effective_price_cents * item.qty))}
+                          {formatBRL(lineTotalCents(item.product.effective_price_cents, item.qty))}
                         </span>
                         <button
                           type="button"
@@ -592,7 +603,7 @@ export function CheckoutPage({
                     <div className="flex items-center gap-2 font-bold text-sm mb-1">
                       <Store className="w-4 h-4 text-[var(--cor-primaria)]" /> Retirar na Loja (Grátis)
                     </div>
-                    <p className="text-xs text-[var(--cor-texto-suave)]">Pronto em até 2h · Av. Brasil, 1450</p>
+                    <p className="text-xs text-[var(--cor-texto-suave)]">{settings.company?.address || 'Endereço de retirada a confirmar com a loja'}</p>
                   </button>
                 </div>
 
@@ -694,7 +705,7 @@ export function CheckoutPage({
                     <div>
                       <div className="font-semibold">Balcão de Retirada — Depósito Construir</div>
                       <p className="text-xs text-[var(--cor-texto-suave)] mt-0.5">
-                        Av. Brasil, 1450 — Distrito Industrial · Seg a Sex 07h30–18h30 | Sáb 08h–14h.
+                        {settings.company?.address || 'Endereço a confirmar'} · {settings.company?.hours || 'Horários a confirmar'}
                       </p>
                     </div>
                   </div>
@@ -805,7 +816,7 @@ export function CheckoutPage({
                 )}
                 {pixDiscount > 0 && (
                   <div className="flex justify-between text-[var(--cor-sucesso)]">
-                    <span>Desconto PIX (5%)</span>
+                    <span>Desconto PIX ({pixDiscountPct}%)</span>
                     <span className="font-semibold tabular-nums">- {formatBRL(pixDiscount)}</span>
                   </div>
                 )}

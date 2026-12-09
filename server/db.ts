@@ -524,6 +524,8 @@ export function initSchema(): void {
     CREATE INDEX IF NOT EXISTS idx_fiscal_ref ON fiscal_documents(ref_type, ref_id);
   `);
 
+  ensureColumn('idempotency_keys', 'request_hash', "TEXT NOT NULL DEFAULT ''");
+
   // Migrações incrementais não destrutivas para bases existentes
   migrateUsersExpandedRoles();
 
@@ -556,5 +558,6 @@ export function initSchema(): void {
 
   db.prepare("INSERT OR IGNORE INTO schema_migrations (version, name) VALUES (1, 'initial_schema')").run();
   db.prepare("INSERT OR IGNORE INTO schema_migrations (version, name) VALUES (2, 'audit_security_fiscal_fleet_rbac')").run();
+  db.prepare("INSERT OR IGNORE INTO schema_migrations (version, name) VALUES (3, 'idempotency_request_hash')").run();
 }
 
