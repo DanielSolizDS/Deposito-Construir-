@@ -103,9 +103,10 @@ export function LocalCommercePage({
       return (e as Error).message;
     }
   });
-  const [view, setView] = useState<View>("loja");
-  const [locked, setLocked] = useState(!repository.isUnlocked());
-  const [accessModal, setAccessModal] = useState(false);
+  const openPdv = standalone && window.location.hash === "#pdv";
+  const [locked, setLocked] = useState(() => !repository.isUnlocked());
+  const [view, setView] = useState<View>(openPdv && !locked ? "pdv" : "loja");
+  const [accessModal, setAccessModal] = useState(openPdv && locked);
   const [desiredView, setDesiredView] = useState<View>("pdv");
   const [cartModal, setCartModal] = useState(false);
   const [productModal, setProductModal] = useState<LocalProduct | null | false>(
