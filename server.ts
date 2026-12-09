@@ -1,4 +1,5 @@
 import 'dotenv/config';
+import 'express-async-errors';
 import express from 'express';
 import path from 'path';
 import fs from 'fs';
@@ -24,6 +25,18 @@ export function createApp() {
 
   const app = express();
   app.set('trust proxy', 1);
+  const localOrigins=new Set((process.env.LOCAL_APP_ORIGINS||'').split(',').map(value=>value.trim()).filter(value=>/^https?:\/\//.test(value)));
+  app.use('/api',(req,res,next)=>{
+    const origin=req.get('Origin');
+    if(origin&&localOrigins.has(origin)){
+      res.setHeader('Access-Control-Allow-Origin',origin);res.vary('Origin');
+      res.setHeader('Access-Control-Allow-Credentials','true');
+      res.setHeader('Access-Control-Allow-Methods','GET,POST,PUT,PATCH,DELETE,OPTIONS');
+      res.setHeader('Access-Control-Allow-Headers','Content-Type,Authorization,X-Requested-With,Idempotency-Key');
+      if(req.method==='OPTIONS'){res.sendStatus(204);return;}
+    }else if(req.method==='OPTIONS'){res.sendStatus(403);return;}
+    res.setHeader('Cache-Control','no-store');next();
+  });
 
   // Headers de segurança compatíveis com iframe
   app.use((_req, res, next) => {
@@ -55,14 +68,17 @@ export function createApp() {
       const ord=db.prepare('SELECT * FROM orders WHERE order_number = ? AND gateway_provider = ?').get(String(payment.external_reference||''),'mercadopago') as {id:number;order_number:string;status:string;payment_status:string;payment_method:string;total_cents:number;gateway_tx_id:string;history_json:string}|undefined;
       if(!ord){res.status(404).json({error:'Pedido ainda não localizado.'});return;}
       const method=payment.payment_method_id==='pix'?'pix':payment.payment_type_id==='ticket'?'boleto':payment.payment_type_id==='credit_card'?'cartao':'';
-      if(payment.currency_id!=='BRL'||Math.round(Number(payment.transaction_amount)*100)!==ord.total_cents||method!==ord.payment_method||(method!=='cartao'&&String(ord.gateway_tx_id)!==id)){
+      if(payment.currency_id!=='BRL'||Math.round(Number(payment.transaction_amount)*100)!==ord.total_cents||method!==ord.payment_method||(method!=='cartao'&&ord.gateway_tx_id&&String(ord.gateway_tx_id)!==id)){
         logAudit({userName:'Webhook:mercadopago',action:'PAGAMENTO_DIVERGENTE',entity:'pedido',entityId:ord.order_number,after:{payment_id:id},ip:req.ip});
         res.status(409).json({error:'Pagamento divergente; conciliação necessária.'});return;
       }
       const now=new Date().toISOString();
       db.transaction(()=>{
         const current=db.prepare('SELECT status,payment_status,history_json FROM orders WHERE id = ?').get(ord.id) as {status:string;payment_status:string;history_json:string};
-        if(current.payment_status==='aprovado')return;
+        if(current.payment_status==='aprovado'){
+          if(String(ord.gateway_tx_id)!==id)logAudit({userName:'Webhook:mercadopago',action:'PAGAMENTO_DUPLICADO_REQUER_CONCILIACAO',entity:'pedido',entityId:ord.order_number,after:{payment_id:id},ip:req.ip});
+          return;
+        }
         if(current.status==='cancelado'||current.payment_status!=='pendente'){
           logAudit({userName:'Webhook:mercadopago',action:'PAGAMENTO_PEDIDO_ENCERRADO',entity:'pedido',entityId:ord.order_number,after:{payment_id:id},ip:req.ip});return;
         }
@@ -74,6 +90,8 @@ export function createApp() {
       res.json({received:true});
     }catch(err){console.error('[Mercado Pago] Falha na conciliação',err instanceof Error?err.message:'erro');res.status(503).json({error:'Conciliação indisponível; tente novamente.'});}
   });
+
+  app.get('/api/health', (_req,res) => { db.prepare('SELECT 1').get(); res.json({status:'ok'}); });
 
   // Rotas de API por módulo
   app.use('/api/auth', authRouter);
@@ -112,6 +130,7 @@ export function createApp() {
       `${baseUrl}/`,
       `${baseUrl}/catalogo`,
       `${baseUrl}/orcamento`,
+      `${baseUrl}/calculadoras`,
       `${baseUrl}/sobre`,
       `${baseUrl}/contato`,
       `${baseUrl}/faq`,
@@ -124,8 +143,11 @@ export function createApp() {
     res.type('application/xml').send(xml);
   });
 
+  app.use('/api', (_req, res) => { res.status(404).json({error:'Rota não encontrada.'}); });
+
   // Tratamento centralizado de erros em rotas /api
   app.use('/api', (err: unknown, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
+    if (err && typeof err === 'object' && 'type' in err && (err.type === 'entity.parse.failed' || err.type === 'entity.too.large')) { res.status(err.type === 'entity.too.large' ? 413 : 400).json({error:'Conteúdo da requisição inválido.'}); return; }
     console.error('[API Error]', err);
     res.status(500).json({ error: 'Ocorreu um erro interno no servidor. Tente novamente.' });
   });

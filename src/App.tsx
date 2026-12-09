@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import type { Banner, Brand, Category } from './types.ts';
 import { AuthProvider, useAuth } from './context/AuthContext.tsx';
 import { CartProvider } from './context/CartContext.tsx';
@@ -7,10 +7,10 @@ import { ConstruirLogo } from './components/BrandMark.tsx';
 
 import { StoreLayout } from './pages/storefront/StoreLayout.tsx';
 import { HomePage } from './pages/storefront/HomePage.tsx';
-import { CatalogPage } from './pages/storefront/CatalogPage.tsx';
-import { ProductDetailPage } from './pages/storefront/ProductDetailPage.tsx';
-import { CheckoutPage } from './pages/storefront/CheckoutPage.tsx';
-import { AccountPage } from './pages/storefront/AccountPage.tsx';
+const CatalogPage = lazy(() => import('./pages/storefront/CatalogPage.tsx').then(m => ({default: m.CatalogPage})));
+const ProductDetailPage = lazy(() => import('./pages/storefront/ProductDetailPage.tsx').then(m => ({default: m.ProductDetailPage})));
+const CheckoutPage = lazy(() => import('./pages/storefront/CheckoutPage.tsx').then(m => ({default: m.CheckoutPage})));
+const AccountPage = lazy(() => import('./pages/storefront/AccountPage.tsx').then(m => ({default: m.AccountPage})));
 import {
   AboutPage,
   ContactPage,
@@ -22,8 +22,8 @@ import {
 
 import { AdminLoginPage } from './pages/admin/AdminLoginPage.tsx';
 import { ADMIN_NAV_ITEMS, AdminLayout, type AdminModuleKey } from './pages/admin/AdminLayout.tsx';
-import { AdminDashboard } from './pages/admin/AdminDashboard.tsx';
-import { AdminProducts } from './pages/admin/AdminProducts.tsx';
+const AdminDashboard = lazy(() => import('./pages/admin/AdminDashboard.tsx').then(m => ({default: m.AdminDashboard})));
+const AdminProducts = lazy(() => import('./pages/admin/AdminProducts.tsx').then(m => ({default: m.AdminProducts})));
 import { AdminCategoriesView, AdminInventoryView } from './pages/admin/AdminCategoriesInventory.tsx';
 import { AdminCustomersView, AdminOrdersView } from './pages/admin/AdminOrdersCustomers.tsx';
 import { AdminDeliveriesView, AdminFinancialView, AdminPurchasesView } from './pages/admin/AdminOperations.tsx';
@@ -33,7 +33,11 @@ import {
   AdminReportsView,
   AdminSettingsView,
 } from './pages/admin/AdminSystem.tsx';
-import { PdvPage } from './pages/pdv/PdvPage.tsx';
+const PdvPage = lazy(() => import('./pages/pdv/PdvPage.tsx').then(m => ({default: m.PdvPage})));
+
+const CalculatorsPage = lazy(() => import('./pages/storefront/CalculatorsPage.tsx').then(m => ({default:m.CalculatorsPage})));
+
+const LocalCommercePage = lazy(() => import('./pages/local/LocalCommercePage.tsx').then(m => ({default:m.LocalCommercePage})));
 
 interface BootstrapData {
   categories: Category[];
@@ -124,19 +128,20 @@ function RouterApp() {
     const routeMeta: Record<string, { title: string; desc: string }> = {
       '/': {
         title: `${companyName} — Materiais de Construção | Da fundação ao acabamento`,
-        desc: 'Cimento, areia, pedra por m³, pisos, elétrica, hidráulica e tintas com entrega rápida e retirada na loja em 2h.',
+        desc: 'Materiais de construção, orçamento personalizado e calculadoras para planejar sua obra.',
       },
       '/catalogo': {
         title: `Catálogo Completo | ${companyName}`,
-        desc: 'Pesquise milhares de materiais de construção por categoria, marca e unidade de medida.',
+        desc: 'Pesquise materiais de construção por categoria, marca e unidade de medida.',
       },
       '/orcamento': {
         title: `Orçamento de Obra | ${companyName}`,
         desc: 'Envie sua lista de materiais ou planta da obra para receber cotação rápida.',
       },
+      '/calculadoras': {title:`Calculadoras de materiais | ${companyName}`,desc:'Calcule áreas, volumes, consumo e quantidades de materiais para sua obra.'},
       '/checkout': {
         title: `Finalizar Compra | ${companyName}`,
-        desc: 'Checkout seguro com PIX (5% de desconto), cartão, boleto e retirada na loja.',
+        desc: 'Consulte as formas de pagamento e entrega disponíveis para seu pedido.',
       },
       '/conta': {
         title: `Minha Conta e Pedidos | ${companyName}`,
@@ -163,6 +168,9 @@ function RouterApp() {
         : { title: `${companyName} — SUA OBRA, nossa solução`, desc: routeMeta['/'].desc });
 
     document.title = meta.title;
+    let canonical = document.head.querySelector('link[rel="canonical"]') as HTMLLinkElement | null;
+    if (!canonical) { canonical = document.createElement('link'); canonical.rel='canonical'; document.head.appendChild(canonical); }
+    canonical.href=window.location.origin+cleanPath;
     const ensureMeta = (selector: string, attr: string, name: string, value: string) => {
       let el = document.head.querySelector(selector) as HTMLMetaElement | null;
       if (!el) {
@@ -189,18 +197,14 @@ function RouterApp() {
       '@type': 'HardwareStore',
       name: companyName,
       description: meta.desc,
-      telephone: comp.phone || '(11) 4002-8922',
-      email: comp.email || 'contato@depositoconstruir.com.br',
-      address: {
-        '@type': 'PostalAddress',
-        streetAddress: comp.address || 'Av. Brasil, 1450 — Distrito Industrial',
-        addressLocality: 'São Paulo',
-        addressRegion: 'SP',
-        addressCountry: 'BR',
-      },
-      openingHours: comp.hours || 'Mo-Fr 07:30-18:30, Sa 08:00-14:00',
+      ...(comp.phone ? {telephone: comp.phone} : {}),
+      ...(comp.email ? {email: comp.email} : {}),
+      ...(comp.address ? {address:{'@type':'PostalAddress',streetAddress:comp.address,addressCountry:'BR'}} : {}),
+      url: window.location.origin,
     });
   }, [cleanPath, bootstrap.settings]);
+
+  if (cleanPath === '/local') return <LocalCommercePage onNavigate={navigate} />;
 
   // Rotas do PDV
   if (cleanPath === '/admin/pdv') {
@@ -300,6 +304,8 @@ function RouterApp() {
     storeContent = <AccountPage queryString={queryString} onNavigate={navigate} />;
   } else if (cleanPath === '/orcamento') {
     storeContent = <QuotePage settings={bootstrap.settings} />;
+  } else if (cleanPath === '/calculadoras') {
+    storeContent = <CalculatorsPage onNavigate={navigate} />;
   } else if (cleanPath === '/sobre') {
     storeContent = <AboutPage />;
   } else if (cleanPath === '/contato') {
@@ -317,7 +323,7 @@ function RouterApp() {
   }
 
   return (
-    <StoreLayout categories={bootstrap.categories} settings={bootstrap.settings} onNavigate={navigate}>
+    <StoreLayout compactHome={cleanPath === '/'} categories={bootstrap.categories} settings={bootstrap.settings} onNavigate={navigate}>
       {storeContent}
     </StoreLayout>
   );
@@ -403,7 +409,7 @@ export default function App() {
   return (
     <AuthProvider>
       <CartProvider>
-        <RouterApp />
+        <Suspense fallback={<FullscreenLoader />}><RouterApp /></Suspense>
       </CartProvider>
     </AuthProvider>
   );

@@ -8,3 +8,7 @@ dist/
 *.db-wal
 backups/
 server/uploads/
+
+# Local browser verification output
+test-results/
+playwright-report/

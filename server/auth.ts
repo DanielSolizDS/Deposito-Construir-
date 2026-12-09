@@ -94,7 +94,7 @@ function extractToken(req: Request): string | null {
     for (const part of parts) {
       const [k, ...rest] = part.trim().split('=');
       if (k === SESSION_COOKIE_NAME) {
-        return decodeURIComponent(rest.join('='));
+        try { return decodeURIComponent(rest.join('=')); } catch { return null; }
       }
     }
   }
@@ -162,6 +162,8 @@ export function requireAuth(req: AuthRequest, res: Response, next: NextFunction)
     const originHost = getOriginHost(typeof req.headers.origin === 'string' ? req.headers.origin : undefined);
     const refererHost = getOriginHost(typeof req.headers.referer === 'string' ? req.headers.referer : undefined);
     const xRequested = req.headers['x-requested-with'];
+    const trustedLocalOrigin=typeof req.headers.origin==='string' && (process.env.LOCAL_APP_ORIGINS||'').split(',').map(value=>value.trim()).filter(Boolean).includes(req.headers.origin);
+    if(trustedLocalOrigin && xRequested==='XMLHttpRequest'){next();return;}
 
     if (originHost && rawHost && originHost !== rawHost) {
       res.status(403).json({ error: 'Requisição bloqueada pela política de segurança (CSRF - Origin inválido).' });

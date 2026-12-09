@@ -1,3 +1,4 @@
+import { lineTotalCents } from '../../../shared/commerce.ts';
 import React, { useEffect, useState } from 'react';
 import {
   Calculator,
@@ -186,7 +187,7 @@ export function ProductDetailPage({
   const recommendedPaintUnits = Math.max(1, Math.ceil(rawPaintLiters / factor));
 
   const isFractional = Boolean(product.allow_fraction);
-  const minQty = isFractional ? 0.1 : 1;
+  const minQty = isFractional ? (product.unit === 'm³' ? 0.5 : 0.1) : 1;
   const stepQty = isFractional ? 0.5 : 1;
   const maxQty = product.allow_negative_stock ? 9999 : product.available_stock;
 
@@ -223,7 +224,7 @@ export function ProductDetailPage({
         method: 'POST',
         body: JSON.stringify({
           cep,
-          subtotal_cents: Math.round(product.effective_price_cents * qty),
+          subtotal_cents: lineTotalCents(product.effective_price_cents, qty),
           items: [{ product_id: product.id, qty }],
         }),
       });
@@ -402,7 +403,7 @@ export function ProductDetailPage({
                 <span className="text-sm text-[var(--cor-texto-suave)]">/ {product.unit}</span>
               </div>
               <div className="text-xs text-[var(--cor-sucesso)] font-semibold mt-1 tabular-nums">
-                {formatBRL(Math.round(product.effective_price_cents * 0.95))} à vista no PIX (5% de desconto) · ou até 10x sem juros
+                Condições de PIX e parcelamento apresentadas no checkout.
               </div>
               {product.conversion_factor > 1 && (
                 <div className="mt-2 p-2.5 rounded-[6px] bg-[var(--cor-primaria-suave)] text-xs text-[var(--cor-texto)] font-medium tabular-nums">
@@ -426,7 +427,7 @@ export function ProductDetailPage({
                             : `Venda Fracionada (${product.unit}) — Digite a quantidade desejada`}
                       </span>
                       <span className="font-bold text-[var(--cor-primaria)] tabular-nums">
-                        {formatQtyBR(qty)} {product.unit} = {formatBRL(Math.round(product.effective_price_cents * qty))}
+                        {formatQtyBR(qty)} {product.unit} = {formatBRL(lineTotalCents(product.effective_price_cents, qty))}
                       </span>
                     </div>
                     {quickPresets.length > 0 && (
@@ -506,7 +507,7 @@ export function ProductDetailPage({
                 {!isFractional && qty > 1 && (
                   <div className="text-xs text-[var(--cor-texto-suave)] flex items-center justify-between px-1 tabular-nums">
                     <span>Total para {formatQtyBR(qty)} {product.unit}:</span>
-                    <strong className="text-[var(--cor-texto)]">{formatBRL(Math.round(product.effective_price_cents * qty))}</strong>
+                    <strong className="text-[var(--cor-texto)]">{formatBRL(lineTotalCents(product.effective_price_cents, qty))}</strong>
                   </div>
                 )}
 

@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
+import { minimumQuantity, lineTotalCents } from '../../shared/commerce.ts';
 import type { CartItem, Product } from '../types.ts';
 
 interface CartContextValue {
@@ -20,14 +21,14 @@ function readLocal<T>(key:string,fallback:T):T{try{const value=JSON.parse(localS
 function normalizeQty(product:Product,qty:number):number {
  if(!Number.isFinite(qty)||qty<=0)return 0;
  const scale=product.allow_fraction?100:1;
- const min=product.allow_fraction?(product.unit==='m³'?0.5:0.1):1;
+ const min=minimumQuantity(product);
  const max=product.allow_negative_stock?9999:Math.floor(Math.max(0,Number(product.available_stock)||0)*scale+1e-8)/scale;
  if(max<min)return 0;
  return Math.min(max,Math.max(min,Math.round(qty*scale)/scale));
 }
 
 export function CartProvider({ children }: { children: React.ReactNode }) {
-  const [items,setItems]=useState<CartItem[]>(()=>readLocal<CartItem[]>('dc-cart-v1',[]).filter(i=>i?.product&&Number.isSafeInteger(i.product.id)&&Number.isFinite(i.product.effective_price_cents)&&Number.isFinite(i.qty)&&i.qty>0));
+  const [items,setItems]=useState<CartItem[]>(()=>readLocal<CartItem[]>('dc-cart-v1',[]).filter(i=>i?.product&&Number.isSafeInteger(i.product.id)&&Number.isFinite(i.product.effective_price_cents)&&Number.isFinite(i.qty)&&i.qty>0&&i.qty<=999999&&Math.abs(i.qty*100-Math.round(i.qty*100))<1e-6&&Number.isSafeInteger(i.product.effective_price_cents)&&i.product.effective_price_cents>=0));
   const [favorites,setFavorites]=useState<number[]>(()=>readLocal<number[]>('dc-favorites-v1',[]).filter(Number.isSafeInteger));
   useEffect(()=>{try{localStorage.setItem('dc-cart-v1',JSON.stringify(items));localStorage.setItem('dc-favorites-v1',JSON.stringify(favorites));}catch{}},[items,favorites]);
   const [isDrawerOpen, setDrawerOpen] = useState(false);
@@ -64,7 +65,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   };
 
   const totalItemsCount = items.reduce((acc, i) => acc + (i.product.allow_fraction ? 1 : Math.round(i.qty)), 0);
-  const subtotalCents = items.reduce((acc, i) => acc + Math.round(i.product.effective_price_cents * i.qty), 0);
+  const subtotalCents = items.reduce((acc, i) => acc + lineTotalCents(i.product.effective_price_cents, i.qty), 0);
 
   return (
     <CartContext.Provider

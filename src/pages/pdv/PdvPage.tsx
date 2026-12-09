@@ -1,3 +1,4 @@
+import { lineTotalCents } from '../../../shared/commerce.ts';
 import React, { useEffect, useRef, useState } from 'react';
 import {
   ArrowLeft,
@@ -63,6 +64,8 @@ function playBeep(freq = 880, duration = 0.08, type: OscillatorType = 'sine'): v
 
 export function PdvPage({ onNavigate }: { onNavigate: (path: string) => void }) {
   const { user } = useAuth();
+  const [company,setCompany]=useState<Record<string,string>>({name:'Depósito Construir'});
+  useEffect(()=>{apiFetch<{settings:{company?:Record<string,string>}}>('/api/public/bootstrap').then(r=>setCompany(r.settings.company||{name:'Depósito Construir'})).catch(()=>{});},[]);
   const searchInputRef = useRef<HTMLInputElement>(null);
 
   // Estado do Caixa
@@ -121,7 +124,7 @@ export function PdvPage({ onNavigate }: { onNavigate: (path: string) => void }) 
 
   // Autorização Gerencial
   const [mgrModalOpen, setMgrModalOpen] = useState(false);
-  const [mgrEmail, setMgrEmail] = useState('gerente@depositoconstruir.com.br');
+  const [mgrEmail, setMgrEmail] = useState('');
   const [mgrPass, setMgrPass] = useState('');
   const [mgrAction, setMgrAction] = useState<{ type: 'discount' | 'cancel_sale'; saleId?: number; reason?: string } | null>(null);
 
@@ -179,8 +182,8 @@ export function PdvPage({ onNavigate }: { onNavigate: (path: string) => void }) 
     pageSize: mode,
     lines: [
       { kind: 'title', text: 'DEPÓSITO CONSTRUIR', align: mode === '80mm' ? 'center' : 'left' },
-      { kind: 'subtitle', text: 'Da fundação ao acabamento · CNPJ 12.345.678/0001-90', align: mode === '80mm' ? 'center' : 'left', muted: true },
-      { kind: 'subtitle', text: 'Av. Brasil, 1450 - São Paulo/SP', align: mode === '80mm' ? 'center' : 'left', muted: true },
+      { kind: 'subtitle', text: company.cnpj ? `CNPJ ${company.cnpj}` : 'Comprovante não fiscal', align: mode === '80mm' ? 'center' : 'left', muted: true },
+      { kind: 'subtitle', text: company.address || 'Endereço não cadastrado', align: mode === '80mm' ? 'center' : 'left', muted: true },
       { kind: 'divider' },
       { kind: 'text', text: `VENDA #${sale.sale_number} · ${String(sale.status || '').toUpperCase()}`, bold: true, align: mode === '80mm' ? 'center' : 'left' },
       { kind: 'subtitle', text: formatDateTimeBR(sale.created_at), align: mode === '80mm' ? 'center' : 'left', muted: true },
@@ -263,7 +266,7 @@ export function PdvPage({ onNavigate }: { onNavigate: (path: string) => void }) 
   }, [customerModal, custQuery]);
 
   const subtotalCents = cart.reduce(
-    (acc, line) => acc + Math.max(0, Math.round(line.product.effective_price_cents * line.qty) - line.discount_cents),
+    (acc, line) => acc + Math.max(0, lineTotalCents(line.product.effective_price_cents, line.qty) - line.discount_cents),
     0
   );
   const deliveryFeeCents = deliveryEnabled ? Math.round((Number(deliveryFeeReais.replace(',', '.')) || 0) * 100) : 0;
@@ -846,7 +849,7 @@ export function PdvPage({ onNavigate }: { onNavigate: (path: string) => void }) 
                       <span className="pr-2 text-[11px] font-semibold text-[var(--cor-texto-suave)]">{line.product.unit}</span>
                     </div>
                     <span className="sm:w-24 text-right font-bold text-sm font-mono-num text-[var(--cor-amarelo)] ml-auto sm:ml-0">
-                      {formatBRL(Math.round(line.product.effective_price_cents * line.qty) - line.discount_cents)}
+                      {formatBRL(lineTotalCents(line.product.effective_price_cents, line.qty) - line.discount_cents)}
                     </span>
                     <button
                       type="button"
@@ -1119,8 +1122,8 @@ export function PdvPage({ onNavigate }: { onNavigate: (path: string) => void }) 
             <div className="p-3 rounded-[8px] bg-[var(--cor-fundo)] text-[var(--cor-texto)] flex items-center gap-3 border border-[var(--cor-borda)]">
               <QrCode className="w-11 h-11 text-[var(--cor-grafite)] shrink-0" />
               <div>
-                <div className="font-bold">QR Code PIX Gerado no Caixa</div>
-                <div className="text-[var(--cor-texto-suave)]">Chave CNPJ: 12.345.678/0001-90 · Depósito Construir</div>
+                <div className="font-bold">PIX recebido no banco</div>
+                <div className="text-[var(--cor-texto-suave)]">Confirme o recebimento no banco antes de registrar o pagamento.</div>
               </div>
             </div>
           )}
@@ -1378,7 +1381,7 @@ export function PdvPage({ onNavigate }: { onNavigate: (path: string) => void }) 
             <span>Esta operação excede o limite do operador e requer senha gerencial.</span>
           </div>
           <input required type="email" value={mgrEmail} onChange={(e) => setMgrEmail(e.target.value)} placeholder="E-mail Gerente/Admin" className="w-full h-10 px-3 rounded-[8px] border border-[var(--cor-borda)] bg-white text-[var(--cor-texto)] text-sm" />
-          <input required type="password" value={mgrPass} onChange={(e) => setMgrPass(e.target.value)} placeholder="Senha Gerencial (teste: Gerente@123)" className="w-full h-10 px-3 rounded-[8px] border border-[var(--cor-borda)] bg-white text-[var(--cor-texto)] text-sm" />
+          <input required type="password" value={mgrPass} onChange={(e) => setMgrPass(e.target.value)} placeholder="Senha gerencial" className="w-full h-10 px-3 rounded-[8px] border border-[var(--cor-borda)] bg-white text-[var(--cor-texto)] text-sm" />
           <button type="submit" className="w-full h-10 rounded-[8px] bg-[var(--cor-primaria)] text-white font-bold cursor-pointer">Autorizar e Prosseguir</button>
         </form>
       </Modal>

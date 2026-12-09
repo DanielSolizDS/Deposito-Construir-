@@ -32,6 +32,7 @@ export async function dispatchNotification(params: {
     try {
       const res = await fetch('https://api.resend.com/emails', {
         method: 'POST',
+        signal: AbortSignal.timeout(10000),
         headers: {
           'Content-Type': 'application/json',
           Authorization: `Bearer ${process.env.RESEND_API_KEY.trim()}`,
@@ -61,6 +62,7 @@ export async function dispatchNotification(params: {
       const formattedPhone = digits.startsWith('55') ? digits : `55${digits}`;
       const res = await fetch(`https://graph.facebook.com/v20.0/${phoneId}/messages`, {
         method: 'POST',
+        signal: AbortSignal.timeout(10000),
         headers: {
           'Content-Type': 'application/json',
           Authorization: `Bearer ${process.env.WHATSAPP_API_TOKEN?.trim()}`,

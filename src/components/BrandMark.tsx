@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Layers,
   Grid,
@@ -183,8 +183,10 @@ export function ProductArtwork({
 }) {
   const [imgError, setImgError] = useState(false);
   const firstImg = images?.[0] || '';
+  const genericImage = firstImg.includes('/prod_') && /_\d{13}\.jpg$/.test(firstImg);
+  useEffect(() => setImgError(false), [firstImg]);
 
-  if (firstImg && !firstImg.startsWith('svg-cat:') && !imgError) {
+  if (firstImg && !genericImage && !firstImg.startsWith('svg-cat:') && !imgError) {
     return (
       <div className={`${className} bg-[#EEF0F2] flex items-center justify-center overflow-hidden`}>
         <img
@@ -199,102 +201,10 @@ export function ProductArtwork({
     );
   }
 
-  const cat = firstImg.startsWith('svg-cat:') ? firstImg.replace('svg-cat:', '') : categorySlug || 'geral';
-
-  const paletteByCat: Record<string, { bg: string; accent: string; label: string }> = {
-    'cimento-argamassas': { bg: '#EBEDEF', accent: '#6B7378', label: '50 KG / SACO' },
-    'pisos-revestimentos': { bg: '#F2EFEA', accent: '#8C7A6B', label: 'PORCELANATO' },
-    'tintas-acabamentos': { bg: '#FFF1E6', accent: '#FF6A00', label: 'TINTA PREMIUM' },
-    'ferramentas-eletricas': { bg: '#E8F0F8', accent: '#1E88E5', label: 'PROFISSIONAL' },
-    'ferramentas-manuais': { bg: '#EEF1F4', accent: '#2F3438', label: 'AÇO FORJADO' },
-    hidraulica: { bg: '#E6F4FA', accent: '#0284C7', label: 'HIDRÁULICA' },
-    eletrica: { bg: '#FFF9E0', accent: '#D97706', label: 'ELÉTRICA' },
-    'ferragens-fixacao': { bg: '#ECEFF1', accent: '#455A64', label: 'FIXAÇÃO' },
-    'telhas-coberturas': { bg: '#EFEBE9', accent: '#795548', label: 'COBERTURA' },
-    'loucas-metais': { bg: '#F1F5F9', accent: '#0F766E', label: 'LOUÇAS & METAIS' },
-    'madeiras-esquadrias': { bg: '#F5EFE6', accent: '#8D6E63', label: 'ESQUADRIAS' },
-    'seguranca-epi': { bg: '#FFF8E1', accent: '#E0A800', label: 'CERTIFICADO CA' },
-  };
-
-  const style = paletteByCat[cat] || { bg: '#F4F5F6', accent: '#FF6A00', label: 'CONSTRUIR' };
-
   return (
-    <div
-      className={`${className} flex flex-col items-center justify-center p-4 select-none relative overflow-hidden`}
-      style={{ backgroundColor: style.bg }}
-      aria-label={alt}
-    >
-      <svg viewBox="0 0 120 100" className="w-28 h-24 drop-shadow-sm" fill="none">
-        {cat === 'cimento-argamassas' && (
-          <g>
-            <rect x="26" y="14" width="68" height="74" rx="6" fill="#D5D8DC" stroke="#2F3438" strokeWidth="2.5" />
-            <rect x="26" y="34" width="68" height="26" fill="#FF6A00" />
-            <path d="M36 22h48M36 74h48" stroke="#6B7378" strokeWidth="2.5" strokeLinecap="round" />
-            <text x="60" y="51" textAnchor="middle" fill="#FFFFFF" fontSize="10" fontWeight="700" fontFamily="sans-serif">
-              OBRA
-            </text>
-          </g>
-        )}
-        {cat === 'pisos-revestimentos' && (
-          <g>
-            <rect x="20" y="18" width="54" height="54" rx="3" fill="#FFFFFF" stroke="#2F3438" strokeWidth="2.5" />
-            <rect x="44" y="30" width="54" height="54" rx="3" fill="#E2DDD5" stroke="#2F3438" strokeWidth="2.5" />
-            <path d="M52 40l38 34M64 36l26 24" stroke="#B8B0A4" strokeWidth="2" />
-          </g>
-        )}
-        {cat === 'tintas-acabamentos' && (
-          <g>
-            <rect x="30" y="24" width="60" height="62" rx="4" fill="#FFFFFF" stroke="#2F3438" strokeWidth="2.5" />
-            <rect x="26" y="18" width="68" height="10" rx="3" fill="#2F3438" />
-            <rect x="30" y="40" width="60" height="24" fill="#FF6A00" />
-            <path d="M38 28v16c0 3 4 3 4 0V28" fill="#FF6A00" />
-          </g>
-        )}
-        {cat === 'ferramentas-eletricas' && (
-          <g>
-            <path d="M22 36h48l10 10v10H22V36z" fill="#1E88E5" stroke="#2F3438" strokeWidth="2.5" />
-            <rect x="80" y="40" width="18" height="10" rx="2" fill="#2F3438" />
-            <path d="M36 56l-6 26h18l6-26" fill="#2F3438" />
-            <rect x="24" y="78" width="28" height="10" rx="2" fill="#FFC107" stroke="#2F3438" strokeWidth="2" />
-          </g>
-        )}
-        {cat === 'hidraulica' && (
-          <g>
-            <rect x="18" y="34" width="84" height="22" rx="3" fill="#9A6B4C" stroke="#2F3438" strokeWidth="2.5" />
-            <rect x="84" y="30" width="18" height="30" rx="2" fill="#7D5236" stroke="#2F3438" strokeWidth="2.5" />
-            <path d="M26 42h52" stroke="#FFFFFF" strokeWidth="2" opacity="0.4" />
-          </g>
-        )}
-        {cat === 'eletrica' && (
-          <g>
-            <circle cx="60" cy="50" r="30" stroke="#2F3438" strokeWidth="10" />
-            <circle cx="60" cy="50" r="24" stroke="#FF6A00" strokeWidth="4" />
-            <path d="M62 34L48 52h11l-3 14 14-18H59l3-14z" fill="#FFC107" stroke="#2F3438" strokeWidth="1.5" />
-          </g>
-        )}
-        {cat === 'seguranca-epi' && (
-          <g>
-            <path d="M24 58c0-22 16-36 36-36s36 14 36 36H24z" fill="#FFC107" stroke="#2F3438" strokeWidth="2.5" />
-            <rect x="52" y="22" width="16" height="34" fill="#FFD54F" stroke="#2F3438" strokeWidth="2" />
-            <path d="M16 58h88v7H16z" fill="#E0A800" stroke="#2F3438" strokeWidth="2.5" rx="3" />
-          </g>
-        )}
-        {!['cimento-argamassas', 'pisos-revestimentos', 'tintas-acabamentos', 'ferramentas-eletricas', 'hidraulica', 'eletrica', 'seguranca-epi'].includes(
-          cat
-        ) && (
-          <g>
-            <rect x="26" y="22" width="68" height="58" rx="6" fill="#FFFFFF" stroke="#2F3438" strokeWidth="2.5" />
-            <path d="M26 42h68" stroke="#E1E4E6" strokeWidth="2" />
-            <path d="M60 32l18 16h-6v18H48V48h-6L60 32z" fill="#FF6A00" />
-          </g>
-        )}
-      </svg>
-      <span
-        className="mt-1 text-[10px] font-semibold tracking-wider uppercase"
-        style={{ color: style.accent }}
-      >
-        {style.label}
-      </span>
+    <div className={`${className} bg-[#EEF0F2] flex flex-col items-center justify-center gap-3 p-5 text-center`} role="img" aria-label={`Foto indisponível: ${alt}`}>
+      <Package size={38} className="text-[#687179]" aria-hidden="true" />
+      <span className="text-xs text-[#565e63]">Foto do produto indisponível</span>
     </div>
   );
 }

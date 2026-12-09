@@ -56,8 +56,9 @@ export function maskDocument(doc: string): string {
 }
 
 export function buildWhatsAppLink(phone: string, message: string): string {
-  const digits = phone.replace(/\D/g, '');
+  const digits = (phone || '').replace(/\D/g, '');
   const full = digits.startsWith('55') ? digits : `55${digits}`;
+  if (digits.length < 10) return '/contato';
   return `https://wa.me/${full}?text=${encodeURIComponent(message)}`;
 }
 

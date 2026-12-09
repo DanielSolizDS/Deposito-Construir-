@@ -3,9 +3,12 @@ import crypto from 'crypto';
 import { db } from '../db.ts';
 import { type AuthRequest, getEffectivePriceCents, logAudit, requireAuth, requireRole } from '../auth.ts';
 import { calculateShippingDetails } from './public.ts';
-import { createPaymentCharge, getGatewayStatus } from '../services/paymentGateway.ts';
+import { createPaymentCharge, getGatewayStatus, onlinePaymentAvailable, type CreateChargeResult } from '../services/paymentGateway.ts';
 import { dispatchNotification } from '../services/notificationService.ts';
 import { emitFiscalDocument } from '../services/fiscalService.ts';
+
+import { addQuantity, lineTotalCents, quantityHundredths, validateQuantity } from '../../shared/commerce.ts';
+import { requestIdentity } from '../services/idempotency.ts';
 
 export const ordersRouter = Router();
 
@@ -28,7 +31,7 @@ export function releaseExpiredOrders(): void {
         qty: number;
       }>;
       for (const it of items) {
-        db.prepare('UPDATE products SET reserved_qty = MAX(0, reserved_qty - ?) WHERE id = ?').run(it.qty, it.product_id);
+        db.prepare('UPDATE products SET reserved_qty = MAX(0, ROUND(reserved_qty - ?, 2)) WHERE id = ?').run(it.qty, it.product_id);
       }
       const hist = JSON.parse(ord.history_json || '[]');
       hist.push({ status: 'cancelado', date: nowIso, note: 'Reserva expirada automaticamente por falta de pagamento.' });
@@ -45,20 +48,23 @@ export function releaseExpiredOrders(): void {
 ordersRouter.post('/', async (req: AuthRequest, res) => {
   releaseExpiredOrders();
 
-  const idempKey = req.headers['idempotency-key'] ? String(req.headers['idempotency-key']).trim().slice(0, 128) : '';
+  let identity: ReturnType<typeof requestIdentity>;
+  try { identity = requestIdentity(req, 'orders:create'); }
+  catch (error) { res.status(400).json({ error: (error as Error).message }); return; }
+  const { key: idempKey, hash: requestHash } = identity;
   if (idempKey) {
-    const existingIdemp = db
-      .prepare("SELECT response_json, status_code FROM idempotency_keys WHERE key = ? AND scope = 'orders:create'")
-      .get(idempKey) as { response_json: string; status_code: number } | undefined;
-    if (existingIdemp) {
-      res.status(existingIdemp.status_code).json(JSON.parse(existingIdemp.response_json));
+    const existing = db.prepare("SELECT response_json, status_code, request_hash FROM idempotency_keys WHERE key = ? AND scope = 'orders:create'").get(idempKey) as { response_json: string; status_code: number; request_hash: string } | undefined;
+    if (existing) {
+      if (existing.request_hash !== requestHash) { res.status(409).json({ error: 'Esta chave já foi usada em outro pedido. Revise o carrinho antes de iniciar uma nova compra.' }); return; }
+      if (existing.status_code === 409) res.setHeader('Retry-After', '3');
+      res.status(existing.status_code).json(JSON.parse(existing.response_json));
       return;
     }
   }
 
   const rawItems = Array.isArray(req.body?.items) ? req.body.items : [];
   const totals = new Map<number,number>();
-  for(const item of rawItems){const id=Number(item?.product_id),qty=Number(item?.qty);if(!Number.isSafeInteger(id)||id<=0||!Number.isFinite(qty)||qty<=0||qty>999999){res.status(400).json({error:'Item ou quantidade inválida.'});return;}totals.set(id,(totals.get(id)||0)+qty);}
+  for(const item of rawItems){const id=Number(item?.product_id),qty=Number(item?.qty);if(!Number.isSafeInteger(id)||id<=0||!Number.isFinite(qty)||qty<=0||qty>999999){res.status(400).json({error:'Item ou quantidade inválida.'});return;}try{quantityHundredths(qty);}catch{res.status(400).json({error:'Use até duas casas decimais nas quantidades.'});return;}totals.set(id,addQuantity(totals.get(id)||0,qty));}
   const items=Array.from(totals,([product_id,qty])=>({product_id,qty}));
   const customerName = String(req.body?.customer_name || '').trim();
   const customerDoc = String(req.body?.customer_document || '').trim();
@@ -73,6 +79,7 @@ ordersRouter.post('/', async (req: AuthRequest, res) => {
   const address = req.body?.address || {};
   const notes = String(req.body?.notes || '').trim();
 
+  if (items.length > 200) { res.status(400).json({error:'Limite de 200 produtos por pedido.'}); return; }
   if (items.length === 0) {
     res.status(400).json({ error: 'Seu carrinho está vazio.' });
     return;
@@ -81,11 +88,16 @@ ordersRouter.post('/', async (req: AuthRequest, res) => {
     res.status(400).json({ error: 'Preencha corretamente nome, CPF/CNPJ e telefone.' });
     return;
   }
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(customerEmail) || !Number.isInteger(installments)) { res.status(400).json({error:'E-mail ou parcelamento inválido.'}); return; }
+  if (paymentMethod === 'retirada' && deliveryType !== 'retirada') { res.status(400).json({error:'Pagamento na retirada exige retirada na loja.'}); return; }
+  if (paymentMethod !== 'retirada' && !onlinePaymentAvailable()) { res.status(503).json({error:'Pagamento online indisponível. Nenhuma cobrança foi emitida.'}); return; }
+  if (getGatewayStatus().mode === 'production' && paymentMethod !== 'retirada' && !idempKey) { res.status(400).json({error:'Informe uma chave de idempotência para finalizar a compra.'}); return; }
   if (deliveryType === 'entrega' && (!address.cep || !address.street || !address.number)) {
     res.status(400).json({ error: 'Informe o endereço completo para entrega (CEP, rua e número).' });
     return;
   }
 
+  let savedOrderId: number | null = null;
   try {
     const prepared = db.transaction(() => {
       let subtotalCents = 0;
@@ -131,12 +143,9 @@ ordersRouter.post('/', async (req: AuthRequest, res) => {
         if (!prod) {
           throw new Error('Um dos produtos selecionados não está mais disponível.');
         }
-        if(prod.allow_fraction && (qty < (prod.unit==='m³'?0.5:0.1) || Math.abs(qty*100-Math.round(qty*100))>1e-6))throw new Error(`Quantidade fracionada inválida para ${prod.name}.`);
-        if (!prod.allow_fraction && !Number.isInteger(qty)) {
-          throw new Error(`O produto "${prod.name}" é vendido apenas em quantidades inteiras.`);
-        }
+        validateQuantity(prod, qty);
 
-        const available = prod.stock_qty - prod.reserved_qty;
+        const available = Math.round((prod.stock_qty - prod.reserved_qty) * 100) / 100;
         if (!prod.allow_negative_stock && available < qty) {
           throw new Error(
             `Estoque insuficiente para "${prod.name}". Disponível no momento: ${Math.max(0, available)} ${prod.unit}.`
@@ -144,7 +153,7 @@ ordersRouter.post('/', async (req: AuthRequest, res) => {
         }
 
         const unitPrice = getEffectivePriceCents(prod);
-        const lineTotal = Math.round(unitPrice * qty);
+        const lineTotal = lineTotalCents(unitPrice, qty);
         subtotalCents += lineTotal;
         totalWeightKg += (prod.weight_kg || 1) * qty;
         resolvedItems.push({
@@ -227,6 +236,9 @@ ordersRouter.post('/', async (req: AuthRequest, res) => {
 
       const totalCents = Math.max(0, subtotalCents - discountCents + shippingCents);
 
+      if (req.body?.expected_total_cents !== undefined && req.body.expected_total_cents !== totalCents) throw new Error('O preço, desconto ou frete mudou. Atualize o carrinho e revise o total antes de pagar.');
+      if (!Number.isSafeInteger(totalCents) || totalCents < 0) throw new Error('Total do pedido inválido.');
+
       // Vincular ou localizar cliente
       let customerId: number | null = null;
       if (req.user) {
@@ -275,20 +287,16 @@ ordersRouter.post('/', async (req: AuthRequest, res) => {
     })();
 
     const gwStatus = getGatewayStatus();
-    const charge = await createPaymentCharge({
-      orderNumber: prepared.orderNumber,
-      amountCents: prepared.totalCents,
-      method: paymentMethod,
-      customerName,
-      customerEmail,
-      customerDocument: customerDoc,
-      installments,
-    });
-
+    // Persist the order and its stock reservation before contacting any external service.
+    const charge: CreateChargeResult = {
+      provider: gwStatus.mode === 'production' && paymentMethod !== 'retirada' ? 'mercadopago' : 'sandbox',
+      txId: '', paymentCode: '', expiresAt: null, isSandbox: gwStatus.mode === 'sandbox',
+      message: 'Pedido reservado. Preparando pagamento.',
+    };
     // Em produção jamais auto-aprova cartão sem retorno de webhook/gateway
     const autoApproveCard = gwStatus.mode === 'sandbox' && paymentMethod === 'cartao' && req.body?.sandbox_auto_approve !== false;
-    const status = autoApproveCard ? 'pago' : 'aguardando_pagamento';
-    const paymentStatus = autoApproveCard ? 'aprovado' : 'pendente';
+    const status = 'aguardando_pagamento';
+    const paymentStatus: string = 'pendente';
     const nowIso = new Date().toISOString();
     const expiryMinutesSetting = db.prepare("SELECT value_json FROM settings WHERE key = 'order_expiry_minutes'").get() as
       | { value_json: string }
@@ -307,13 +315,13 @@ ordersRouter.post('/', async (req: AuthRequest, res) => {
       },
     ];
 
-    const finalResult = db.transaction(() => {
+    const reservedResult = db.transaction(() => {
       // Revalidar estoque dentro da transação final para evitar condição de corrida após chamada externa do gateway
       for (const it of prepared.resolvedItems) {
         const prod = db
           .prepare('SELECT name, unit, stock_qty, reserved_qty, allow_negative_stock FROM products WHERE id = ?')
           .get(it.product_id) as { name: string; unit: string; stock_qty: number; reserved_qty: number; allow_negative_stock: number };
-        const available = prod.stock_qty - prod.reserved_qty;
+        const available = Math.round((prod.stock_qty - prod.reserved_qty) * 100) / 100;
         if (!prod.allow_negative_stock && available < it.qty) {
           throw new Error(`Estoque insuficiente para "${prod.name}". Disponível no momento: ${Math.max(0, available)} ${prod.unit}.`);
         }
@@ -366,7 +374,7 @@ ordersRouter.post('/', async (req: AuthRequest, res) => {
       );
       for (const it of prepared.resolvedItems) {
         insItem.run(orderId, it.product_id, it.name, it.sku, it.unit, it.qty, it.unit_price_cents, it.total_cents);
-        db.prepare('UPDATE products SET reserved_qty = reserved_qty + ?, sales_count = sales_count + 1 WHERE id = ?').run(
+        db.prepare('UPDATE products SET reserved_qty = ROUND(reserved_qty + ?, 2), sales_count = sales_count + 1 WHERE id = ?').run(
           it.qty,
           it.product_id
         );
@@ -410,12 +418,28 @@ ordersRouter.post('/', async (req: AuthRequest, res) => {
       const payload = { order: createdOrder, items: createdItems, gateway: { mode: gwStatus.mode, provider: charge.provider, isSandbox: charge.isSandbox } };
 
       if (idempKey) {
-        db.prepare('INSERT OR REPLACE INTO idempotency_keys (key, scope, response_json, status_code) VALUES (?, ?, ?, 201)').run(
-          idempKey,
-          'orders:create',
-          JSON.stringify(payload)
-        );
+        db.prepare('INSERT INTO idempotency_keys (key, scope, response_json, status_code, request_hash) VALUES (?, ?, ?, 409, ?)').run(idempKey, 'orders:create', JSON.stringify({error: 'Pedido ' + prepared.orderNumber + ' em processamento. Aguarde e tente novamente com a mesma chave.'}), requestHash);
       }
+      return payload;
+    })();
+
+    savedOrderId = (reservedResult.order as {id: number}).id;
+    const issued = await createPaymentCharge({
+      orderNumber: prepared.orderNumber, amountCents: prepared.totalCents, method: paymentMethod,
+      customerName, customerEmail, customerDocument: customerDoc, installments,
+    });
+    const finalResult = db.transaction(() => {
+      const current = db.prepare('SELECT * FROM orders WHERE id = ?').get(savedOrderId) as {payment_status: string; history_json: string};
+      const approved = current.payment_status === 'aprovado' || autoApproveCard;
+      const hist = JSON.parse(current.history_json || '[]');
+      hist.push({status: approved ? 'pago' : status, date: new Date().toISOString(), note: issued.message});
+      db.prepare('UPDATE orders SET gateway_provider=?,gateway_tx_id=?,payment_code=?,expires_at=?,history_json=? WHERE id=?').run(issued.provider, issued.txId, issued.paymentCode, issued.expiresAt, JSON.stringify(hist), savedOrderId);
+      if (autoApproveCard && current.payment_status !== 'aprovado') {
+        db.prepare("UPDATE orders SET status='pago',payment_status='aprovado' WHERE id=?").run(savedOrderId);
+        db.prepare("UPDATE financial_accounts SET paid_cents=amount_cents,paid_at=?,status='pago' WHERE ref_type='order' AND ref_id=?").run(new Date().toISOString(), savedOrderId);
+      }
+      const payload = {order: db.prepare('SELECT * FROM orders WHERE id=?').get(savedOrderId), items: reservedResult.items, gateway: {mode: gwStatus.mode, provider: issued.provider, isSandbox: issued.isSandbox}};
+      if (idempKey) db.prepare('UPDATE idempotency_keys SET response_json=?,status_code=201 WHERE key=?').run(JSON.stringify(payload), idempKey);
       return payload;
     })();
 
@@ -435,6 +459,14 @@ ordersRouter.post('/', async (req: AuthRequest, res) => {
     res.status(201).json(finalResult);
   } catch (err) {
     const msg = err instanceof Error ? err.message : 'Erro ao finalizar pedido.';
+    if (savedOrderId) {
+      const order = db.prepare('SELECT order_number FROM orders WHERE id=?').get(savedOrderId) as {order_number: string};
+      const error = {error: `Pedido ${order.order_number} registrado; o pagamento requer verificação. Não refaça a compra. Consulte o atendimento com esse número.`};
+      if (idempKey) db.prepare('UPDATE idempotency_keys SET response_json=?,status_code=503 WHERE key=?').run(JSON.stringify(error), idempKey);
+      logAudit({userId:req.user?.id, userName:'Checkout', action:'COBRANCA_REQUER_CONCILIACAO',entity:'pedido',entityId:order.order_number,after:{error:msg},ip:req.ip});
+      res.status(503).json(error);
+      return;
+    }
     res.status(400).json({ error: msg });
   }
 });
@@ -442,8 +474,8 @@ ordersRouter.post('/', async (req: AuthRequest, res) => {
 ordersRouter.get('/my', requireAuth, (req: AuthRequest, res) => {
   releaseExpiredOrders();
   const orders = db
-    .prepare('SELECT * FROM orders WHERE user_id = ? OR lower(customer_email) = ? ORDER BY created_at DESC')
-    .all(req.user!.id, req.user!.email.toLowerCase()) as Array<Record<string, unknown>>;
+    .prepare('SELECT * FROM orders WHERE user_id = ? ORDER BY created_at DESC')
+    .all(req.user!.id) as Array<Record<string, unknown>>;
 
   const enriched = orders.map((o) => ({
     ...o,
@@ -469,8 +501,7 @@ ordersRouter.get('/:orderNumber', (req: AuthRequest, res) => {
   const isStaff = Boolean(req.user && STAFF_ROLES.includes(req.user.role));
   const isOwner = Boolean(
     req.user &&
-      ((ord.user_id && ord.user_id === req.user.id) ||
-        (ord.customer_email && ord.customer_email.toLowerCase() === req.user.email.toLowerCase()))
+      (ord.user_id && ord.user_id === req.user.id)
   );
   const hasValidToken = Boolean(lookupToken && ord.lookup_token && lookupToken === ord.lookup_token);
 
@@ -524,7 +555,7 @@ ordersRouter.post('/:id/confirm-payment', (req: AuthRequest, res) => {
 
   const isStaff = Boolean(req.user && ['proprietario', 'admin', 'gerente', 'financeiro', 'caixa'].includes(req.user.role));
   const isOwner = Boolean(
-    req.user && ((ord.user_id && ord.user_id === req.user.id) || ord.customer_email.toLowerCase() === req.user.email.toLowerCase())
+    req.user && ord.user_id && ord.user_id === req.user.id
   );
   const hasValidToken = Boolean(tokenParam && ord.lookup_token && tokenParam === ord.lookup_token);
   if (!isStaff && !isOwner && !hasValidToken) {
@@ -614,13 +645,13 @@ ordersRouter.post('/:id/cancel', requireAuth, (req: AuthRequest, res) => {
     for (const it of items) {
       const p = db.prepare('SELECT stock_qty FROM products WHERE id = ?').get(it.product_id) as { stock_qty: number };
       if (ord.stock_deducted) {
-        db.prepare('UPDATE products SET stock_qty = stock_qty + ? WHERE id = ?').run(it.qty, it.product_id);
+        db.prepare('UPDATE products SET stock_qty = ROUND(stock_qty + ?, 2) WHERE id = ?').run(it.qty, it.product_id);
         db.prepare(
           `INSERT INTO stock_movements (product_id, type, qty, prev_balance, new_balance, reason, user_id, user_name, origin, ref_id)
            VALUES (?, 'cancelamento', ?, ?, ?, ?, ?, ?, 'ecommerce', ?)`
         ).run(it.product_id, it.qty, p.stock_qty, p.stock_qty + it.qty, reason, req.user!.id, req.user!.name, ord.order_number);
       } else {
-        db.prepare('UPDATE products SET reserved_qty = MAX(0, reserved_qty - ?) WHERE id = ?').run(it.qty, it.product_id);
+        db.prepare('UPDATE products SET reserved_qty = MAX(0, ROUND(reserved_qty - ?, 2)) WHERE id = ?').run(it.qty, it.product_id);
       }
     }
 
@@ -703,7 +734,7 @@ ordersRouter.patch(
         for (const it of items) {
           const p = db.prepare('SELECT stock_qty FROM products WHERE id = ?').get(it.product_id) as { stock_qty: number };
           const newBal = Math.max(0, p.stock_qty - it.qty);
-          db.prepare('UPDATE products SET stock_qty = ?, reserved_qty = MAX(0, reserved_qty - ?) WHERE id = ?').run(
+          db.prepare('UPDATE products SET stock_qty = ?, reserved_qty = MAX(0, ROUND(reserved_qty - ?, 2)) WHERE id = ?').run(
             newBal,
             it.qty,
             it.product_id

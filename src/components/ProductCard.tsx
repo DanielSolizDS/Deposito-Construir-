@@ -1,3 +1,4 @@
+import { lineTotalCents } from '../../shared/commerce.ts';
 import React, { useState } from 'react';
 import { Heart, ShoppingCart, Check, Minus, Plus } from 'lucide-react';
 import type { Product } from '../types.ts';
@@ -100,7 +101,7 @@ export function ProductCard({
               </div>
               {product.allow_fraction && selectedQty !== 1 && (
                 <div className="text-xs font-semibold text-[var(--cor-primaria)] tabular-nums mt-0.5">
-                  Total ({formatQtyBR(selectedQty)} {product.unit}): {formatBRL(Math.round(product.effective_price_cents * selectedQty))}
+                  Total ({formatQtyBR(selectedQty)} {product.unit}): {formatBRL(lineTotalCents(product.effective_price_cents, selectedQty))}
                 </div>
               )}
             </div>
@@ -222,7 +223,7 @@ export function ProductCard({
               </div>
               {product.allow_fraction && selectedQty !== 1 && (
                 <div className="text-[11px] font-semibold text-[var(--cor-primaria)] tabular-nums mt-0.5">
-                  {formatQtyBR(selectedQty)} {product.unit} = {formatBRL(Math.round(product.effective_price_cents * selectedQty))}
+                  {formatQtyBR(selectedQty)} {product.unit} = {formatBRL(lineTotalCents(product.effective_price_cents, selectedQty))}
                 </div>
               )}
             </div>

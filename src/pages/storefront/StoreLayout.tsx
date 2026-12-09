@@ -1,3 +1,4 @@
+import { lineTotalCents } from '../../../shared/commerce.ts';
 import React, { useEffect, useRef, useState } from 'react';
 import {
   Search,
@@ -26,11 +27,13 @@ import { buildWhatsAppLink, formatBRL, formatQtyBR } from '../../utils/format.ts
 
 export function StoreLayout({
   children,
+  compactHome = false,
   categories,
   settings,
   onNavigate,
 }: {
   children: React.ReactNode;
+  compactHome?: boolean;
   categories: Category[];
   settings: Record<string, any>;
   onNavigate: (path: string) => void;
@@ -76,12 +79,12 @@ export function StoreLayout({
 
   const company = settings.company || {
     name: 'Depósito Construir',
-    phone: '(11) 4002-8922',
-    whatsapp: '5511912848698',
-    address: 'Av. Brasil, 1450 — Distrito Industrial, São Paulo - SP',
-    hours: 'Seg a Sex: 07h30 às 18h30 | Sáb: 08h00 às 14h00',
+    phone: 'Telefone não informado',
+    whatsapp: '',
+    address: 'Endereço a confirmar com a loja',
+    hours: 'Horários a confirmar',
   };
-  const topbarNotice = settings.topbar_notice || 'Frete grátis em compras acima de R$ 499,00 · Retire na loja em 2 horas';
+  const topbarNotice = settings.topbar_notice || 'Materiais e planejamento para cada etapa da sua obra';
 
   useEffect(() => {
     const q = searchTerm.trim();
@@ -117,7 +120,8 @@ export function StoreLayout({
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-[var(--cor-fundo)] text-[var(--cor-texto)]">
+    <div className="store-shell min-h-screen flex flex-col bg-[var(--cor-fundo)] text-[var(--cor-texto)]">
+      <a className="skip-link" href="#store-main">Ir para o conteúdo</a>
       {/* Barra superior fina laranja configurável */}
       <div className="bg-[var(--cor-primaria)] text-[var(--cor-branco)] text-xs font-medium py-2 px-4 text-center">
         <p className="max-w-7xl mx-auto truncate">{topbarNotice}</p>
@@ -283,7 +287,7 @@ export function StoreLayout({
                 className="h-11 inline-flex items-center gap-1.5 font-semibold text-[var(--cor-amarelo)] hover:text-white whitespace-nowrap shrink-0 cursor-pointer"
               >
                 <Menu className="w-4 h-4" />
-                Todas as Categorias
+                Categorias
                 <ChevronDown className="w-4 h-4" />
               </button>
 
@@ -319,14 +323,14 @@ export function StoreLayout({
                 onClick={() => onNavigate('/catalogo')}
                 className="hover:text-[var(--cor-primaria)] whitespace-nowrap shrink-0 cursor-pointer"
               >
-                Catálogo Completo
+                Loja
               </button>
               <button
                 type="button"
                 onClick={() => onNavigate('/orcamento')}
                 className="hover:text-[var(--cor-primaria)] whitespace-nowrap shrink-0 cursor-pointer"
               >
-                Orçamento de Obra
+                Pedir orçamento
               </button>
               <button
                 type="button"
@@ -390,7 +394,7 @@ export function StoreLayout({
                 }}
                 className="w-full min-h-[44px] text-left px-3 py-2.5 rounded-[8px] text-sm hover:bg-white/10 cursor-pointer"
               >
-                Catálogo Completo
+                Loja
               </button>
               <button
                 type="button"
@@ -400,7 +404,7 @@ export function StoreLayout({
                 }}
                 className="w-full min-h-[44px] text-left px-3 py-2.5 rounded-[8px] text-sm hover:bg-white/10 cursor-pointer"
               >
-                Orçamento de Obra
+                Pedir orçamento
               </button>
               <button
                 type="button"
@@ -440,7 +444,7 @@ export function StoreLayout({
                 }}
                 className="w-full min-h-[44px] text-left px-3 py-2.5 rounded-[8px] text-sm text-[var(--cor-primaria)] font-semibold hover:bg-white/10 cursor-pointer"
               >
-                Painel Administrativo / PDV
+                Administração e caixa
               </button>
               <div className="pt-3 pb-1 px-3 text-xs font-semibold uppercase tracking-wider text-[#C7CDD1]">Categorias</div>
               {categories.map((cat) => (
@@ -556,7 +560,7 @@ export function StoreLayout({
                           </div>
                           <div className="flex items-center gap-2">
                             <span className="text-sm font-bold tabular-nums">
-                              {formatBRL(Math.round(item.product.effective_price_cents * item.qty))}
+                              {formatBRL(lineTotalCents(item.product.effective_price_cents, item.qty))}
                             </span>
                             <button
                               type="button"
@@ -601,10 +605,10 @@ export function StoreLayout({
       )}
 
       {/* Conteúdo Principal */}
-      <main className="flex-1">{children}</main>
+      <main id="store-main" tabIndex={-1} className="flex-1">{children}</main>
 
       {/* Rodapé Grafite */}
-      <footer className="bg-[var(--cor-grafite-escuro)] text-[#D0D5D9] mt-16 border-t border-white/10">
+      {!compactHome && <footer className="bg-[var(--cor-grafite-escuro)] text-[#D0D5D9] mt-16 border-t border-white/10">
         <div className="max-w-7xl mx-auto px-4 py-12 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8">
           <div>
             <ConstruirLogo />
@@ -647,7 +651,7 @@ export function StoreLayout({
           <div>
             <h4 className="text-[var(--cor-branco)] font-semibold text-sm mb-3">Atendimento & Links</h4>
             <ul className="space-y-2 text-xs">
-              <li><button type="button" onClick={() => onNavigate('/orcamento')} className="hover:text-[var(--cor-primaria)] cursor-pointer">Orçamento de Obra</button></li>
+              <li><button type="button" onClick={() => onNavigate('/orcamento')} className="hover:text-[var(--cor-primaria)] cursor-pointer">Pedir orçamento</button></li>
               <li><button type="button" onClick={() => onNavigate('/sobre')} className="hover:text-[var(--cor-primaria)] cursor-pointer">Sobre o Depósito Construir</button></li>
               <li><button type="button" onClick={() => onNavigate('/contato')} className="hover:text-[var(--cor-primaria)] cursor-pointer">Fale Conosco</button></li>
               <li><button type="button" onClick={() => onNavigate('/faq')} className="hover:text-[var(--cor-primaria)] cursor-pointer">Dúvidas Frequentes (FAQ)</button></li>
@@ -659,7 +663,7 @@ export function StoreLayout({
 
           <div>
             <h4 className="text-[var(--cor-branco)] font-semibold text-sm mb-3">Pagamento & Segurança</h4>
-            <p className="text-xs mb-3">Aceitamos PIX (5% de desconto), Cartões em até 10x, Boleto e pagamento na retirada.</p>
+            <p className="text-xs mb-3">Consulte no checkout as formas de pagamento, parcelamento e condições disponíveis.</p>
             <div className="flex flex-wrap gap-2 text-[11px] font-semibold text-white">
               <span className="px-2.5 py-1 rounded bg-white/10">PIX</span>
               <span className="px-2.5 py-1 rounded bg-white/10">Visa / Master</span>
@@ -668,7 +672,7 @@ export function StoreLayout({
             </div>
             <div className="mt-4 flex items-center gap-2 text-xs text-[var(--cor-sucesso)] font-medium">
               <ShieldCheck className="w-4 h-4" />
-              Compra 100% Segura · Dados protegidos (LGPD)
+              Dados de cartão tratados pelo provedor de pagamento
             </div>
             <button
               type="button"
@@ -676,14 +680,15 @@ export function StoreLayout({
               className="mt-4 inline-flex items-center gap-1.5 text-xs text-[var(--cor-amarelo)] hover:underline cursor-pointer"
             >
               <LayoutDashboard className="w-3.5 h-3.5" />
-              Acessar Painel Administrativo / PDV
+              Acessar Administração e caixa
             </button>
           </div>
         </div>
         <div className="bg-[#1B1E21] py-4 px-4 text-center text-xs text-[#C7CDD1]">
-          © {new Date().getFullYear()} Depósito Construir · CNPJ {company.cnpj || '12.345.678/0001-90'} · Todos os direitos reservados.
+          © {new Date().getFullYear()} Depósito Construir · {company.cnpj ? `CNPJ ${company.cnpj} · ` : ''} · Todos os direitos reservados.
         </div>
-      </footer>
+      </footer>}
+      {compactHome && <footer className="home-footer"><span>© {new Date().getFullYear()} Depósito Construir</span><nav aria-label="Links institucionais"><a href="/sobre" onClick={e=>{e.preventDefault();onNavigate('/sobre')}}>Sobre a loja</a><a href="/privacidade" onClick={e=>{e.preventDefault();onNavigate('/privacidade')}}>Privacidade</a><a href="/admin" onClick={e=>{e.preventDefault();onNavigate('/admin')}}>Administração / PDV</a></nav></footer>}
 
       {/* Botão flutuante de WhatsApp */}
       <a

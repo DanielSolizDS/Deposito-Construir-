@@ -104,9 +104,9 @@ export async function createPaymentCharge(input: CreateChargeInput): Promise<Cre
     payer:{email:input.customerEmail,first_name:names[0],last_name:names.slice(1).join(' '),identification:{type:document.length===14?'CNPJ':'CPF',number:document}}
   })});
   if(!response.ok) throw new Error('Gateway não conseguiu emitir a cobrança. Tente novamente.');
-  const data = await response.json() as {id?:number|string;status?:string;point_of_interaction?:{transaction_data?:{qr_code?:string}};transaction_details?:{external_resource_url?:string}};
+  const data = await response.json() as {id?:number|string;status?:string;live_mode?:boolean;point_of_interaction?:{transaction_data?:{qr_code?:string}};transaction_details?:{external_resource_url?:string}};
   const code = input.method==='pix'?data.point_of_interaction?.transaction_data?.qr_code:data.transaction_details?.external_resource_url;
-  if(!data.id || !code || !['pending','in_process','approved'].includes(String(data.status)) || (input.method==='boleto'&&!isMercadoPagoCheckoutUrl(code))) throw new Error('Gateway não retornou uma cobrança válida. Nenhum código fictício será exibido.');
+  if(!data.id || data.live_mode!==true || !code || !['pending','in_process','approved'].includes(String(data.status)) || (input.method==='boleto'&&!isMercadoPagoCheckoutUrl(code))) throw new Error('Gateway não retornou uma cobrança válida. Nenhum código fictício será exibido.');
   return {provider:'mercadopago',txId:String(data.id),paymentCode:code,expiresAt,isSandbox:false,message:'Cobrança emitida pelo Mercado Pago; aguardando confirmação.'};
 }
 function isMercadoPagoCheckoutUrl(value:string):boolean {
