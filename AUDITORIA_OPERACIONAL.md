@@ -50,9 +50,9 @@ Os resultados abaixo se referem ao ambiente local e bancos temporários. APIs de
 | `npm ci` | Aprovado, sem forçar dependências ou ignorar peers. |
 | `npm run typecheck` | Aprovado. |
 | `npm run lint` | Aprovado; este script utiliza TypeScript, não um ESLint separado. |
-| `npm test` | 16 testes aprovados, nenhum ignorado ou reprovado. |
+| `npm test` | 26 testes aprovados, nenhum ignorado ou reprovado. |
 | `npm run build` | Aprovado; bundle principal passou de aproximadamente 640 KB para 434 KB com carregamento de telas sob demanda. |
-| `npm run test:ui` | 9 cenários Chromium: inicial/calculadoras/orçamento nas seis larguras, acessibilidade automática da inicial, compra completa de teste e login/dashboard. |
+| `npm run test:ui` | 14 cenários Chromium: inicial/calculadoras/orçamento nas seis larguras, acessibilidade automática, compra de teste, login/dashboard e cinco fluxos da loja/PDV local. |
 | `npm audit` | Nenhuma vulnerabilidade relatada nas dependências instaladas. Não equivale a pentest. |
 | `git diff --check` | Sem erros de whitespace. |
 
@@ -80,7 +80,15 @@ O executável Chromium padrão e seu download estavam indisponíveis neste ambie
 
 Consulte `DEPLOY_PRODUCAO.md` e `env.example`. Variáveis principais: `NODE_ENV`, `DB_PATH`, `BACKUP_DIR`, `UPLOADS_DIR`, `APP_URL`, `PRODUCTION_DATA_VERIFIED`, credenciais de pagamento, fiscal e mensageria. Inicialize o primeiro proprietário por `npm run create-owner`, retire sua senha do ambiente e substitua integralmente os dados de demonstração por dados comerciais revisados.
 
-Não houve alteração no site estático `preview/` nem publicação automática. Esta revisão precisa ser revisada/integrada e implantada no backend para aparecer na aplicação operacional.
+A vitrine estática `preview/` passou a dar acesso ao módulo `local/`. O módulo estático pode ser servido pelo GitHub Pages e também é incluído em `dist/local/` no build do backend. A publicação do backend e a homologação de pagamentos externos continuam necessárias para vendas entre dispositivos e cobranças reais.
+
+## Loja e PDV no localStorage
+
+Implementado um módulo independente com produtos reais cadastrados pelo operador, estoque e reservas compartilhados, carrinho persistente, pedidos, recebimento no PDV, pagamentos mistos, desconto, troco, abertura/movimentação/fechamento do caixa, comprovante PDF não fiscal, resumo e backup integral. Acesso local usa senha derivada com PBKDF2; não é criptografia do banco nem autenticação remota.
+
+Gravação integral atômica, bloqueio entre abas, falha de espaço sem falsa confirmação, reenvio idempotente e validação de backup foram testados. O navegador reabriu sem rede pelo cache versionado e concluiu uma venda. Um teste real com API perdeu deliberadamente a resposta após gravar e confirmou que o reenvio não duplicou estoque ou financeiro.
+
+A importação de catálogo e o envio de vendas ao servidor exigem usuário autorizado, origem explicitamente permitida e caixa central aberto. O localStorage permanece exclusivo de cada navegador; a sincronização não replica todo o ERP nem libera vendas locais automaticamente para clientes de outros dispositivos. Não há PIX ou recebimento online fictício. Veja `PDV_LOCAL.md`.
 
 ## Arquivos alterados
 
@@ -90,15 +98,25 @@ Não houve alteração no site estático `preview/` nem publicação automática
 - `AUDITORIA_OPERACIONAL.md`
 - `DEPLOY_PRODUCAO.md`
 - `Dockerfile`
+- `PDV_LOCAL.md`
 - `README.md`
 - `construir-pre-audit-2026-12-08T20-49-56-501Z.db`
 - `construir.db-shm`
 - `construir.db-wal`
 - `env.example`
+- `local.html`
+- `local/assets/local-Dfezmqjo.css`
+- `local/assets/local-gC3eITB3.js`
+- `local/index.html`
+- `local/sw.js`
 - `package-lock.json`
 - `package.json`
 - `playwright.config.ts`
+- `preview/app.js`
+- `preview/index.html`
+- `scripts/build-local.ts`
 - `scripts/create-owner.ts`
+- `scripts/serve-local-test.ts`
 - `server.ts`
 - `server/auth.ts`
 - `server/db.ts`
@@ -118,9 +136,12 @@ Não houve alteração no site estático `preview/` nem publicação automática
 - `src/components/ProductCard.tsx`
 - `src/context/CartContext.tsx`
 - `src/index.css`
+- `src/local-main.tsx`
+- `src/local/commerce.ts`
 - `src/pages/admin/AdminDashboard.tsx`
 - `src/pages/admin/AdminLayout.tsx`
 - `src/pages/admin/AdminLoginPage.tsx`
+- `src/pages/local/LocalCommercePage.tsx`
 - `src/pages/pdv/PdvPage.tsx`
 - `src/pages/storefront/CalculatorsPage.tsx`
 - `src/pages/storefront/CheckoutPage.tsx`
@@ -128,11 +149,15 @@ Não houve alteração no site estático `preview/` nem publicação automática
 - `src/pages/storefront/InstitutionalPages.tsx`
 - `src/pages/storefront/ProductDetailPage.tsx`
 - `src/pages/storefront/StoreLayout.tsx`
+- `src/utils/api.ts`
 - `src/utils/format.ts`
 - `tests/backup.test.ts`
 - `tests/checkout-concurrency.test.ts`
 - `tests/commerce.test.ts`
+- `tests/local-commerce.test.ts`
 - `tests/production.test.ts`
 - `tests/system.test.ts`
+- `tests/ui/local-commerce.spec.ts`
 - `tests/ui/storefront.spec.ts`
 - `vite.config.ts`
+- `vite.local.config.ts`

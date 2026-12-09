@@ -72,6 +72,7 @@ export function AdminLoginPage({ onNavigate }: { onNavigate: (path: string) => v
           <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[var(--cor-primaria)] mb-1">
             <Lock className="w-4 h-4" /> Acesso Restrito
           </div>
+          <a href="/local/" className="mb-4 text-sm font-semibold underline">Usar loja e PDV neste navegador</a>
           <h2 className="text-xl font-bold text-[var(--cor-texto)] mb-5">Entrar no Painel Administrativo</h2>
 
           {err && (

@@ -287,7 +287,7 @@ export function StoreLayout({
                 className="h-11 inline-flex items-center gap-1.5 font-semibold text-[var(--cor-amarelo)] hover:text-white whitespace-nowrap shrink-0 cursor-pointer"
               >
                 <Menu className="w-4 h-4" />
-                Todas as Categorias
+                Categorias
                 <ChevronDown className="w-4 h-4" />
               </button>
 
@@ -323,14 +323,14 @@ export function StoreLayout({
                 onClick={() => onNavigate('/catalogo')}
                 className="hover:text-[var(--cor-primaria)] whitespace-nowrap shrink-0 cursor-pointer"
               >
-                Catálogo Completo
+                Loja
               </button>
               <button
                 type="button"
                 onClick={() => onNavigate('/orcamento')}
                 className="hover:text-[var(--cor-primaria)] whitespace-nowrap shrink-0 cursor-pointer"
               >
-                Orçamento de Obra
+                Pedir orçamento
               </button>
               <button
                 type="button"
@@ -394,7 +394,7 @@ export function StoreLayout({
                 }}
                 className="w-full min-h-[44px] text-left px-3 py-2.5 rounded-[8px] text-sm hover:bg-white/10 cursor-pointer"
               >
-                Catálogo Completo
+                Loja
               </button>
               <button
                 type="button"
@@ -404,7 +404,7 @@ export function StoreLayout({
                 }}
                 className="w-full min-h-[44px] text-left px-3 py-2.5 rounded-[8px] text-sm hover:bg-white/10 cursor-pointer"
               >
-                Orçamento de Obra
+                Pedir orçamento
               </button>
               <button
                 type="button"
@@ -444,7 +444,7 @@ export function StoreLayout({
                 }}
                 className="w-full min-h-[44px] text-left px-3 py-2.5 rounded-[8px] text-sm text-[var(--cor-primaria)] font-semibold hover:bg-white/10 cursor-pointer"
               >
-                Painel Administrativo / PDV
+                Administração e caixa
               </button>
               <div className="pt-3 pb-1 px-3 text-xs font-semibold uppercase tracking-wider text-[#C7CDD1]">Categorias</div>
               {categories.map((cat) => (
@@ -651,7 +651,7 @@ export function StoreLayout({
           <div>
             <h4 className="text-[var(--cor-branco)] font-semibold text-sm mb-3">Atendimento & Links</h4>
             <ul className="space-y-2 text-xs">
-              <li><button type="button" onClick={() => onNavigate('/orcamento')} className="hover:text-[var(--cor-primaria)] cursor-pointer">Orçamento de Obra</button></li>
+              <li><button type="button" onClick={() => onNavigate('/orcamento')} className="hover:text-[var(--cor-primaria)] cursor-pointer">Pedir orçamento</button></li>
               <li><button type="button" onClick={() => onNavigate('/sobre')} className="hover:text-[var(--cor-primaria)] cursor-pointer">Sobre o Depósito Construir</button></li>
               <li><button type="button" onClick={() => onNavigate('/contato')} className="hover:text-[var(--cor-primaria)] cursor-pointer">Fale Conosco</button></li>
               <li><button type="button" onClick={() => onNavigate('/faq')} className="hover:text-[var(--cor-primaria)] cursor-pointer">Dúvidas Frequentes (FAQ)</button></li>
@@ -680,7 +680,7 @@ export function StoreLayout({
               className="mt-4 inline-flex items-center gap-1.5 text-xs text-[var(--cor-amarelo)] hover:underline cursor-pointer"
             >
               <LayoutDashboard className="w-3.5 h-3.5" />
-              Acessar Painel Administrativo / PDV
+              Acessar Administração e caixa
             </button>
           </div>
         </div>

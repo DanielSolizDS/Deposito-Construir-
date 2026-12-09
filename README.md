@@ -50,3 +50,11 @@ Cadastre e revise os dados comerciais pelo painel antes de definir `PRODUCTION_D
 `preview/` é uma apresentação estática separada. GitHub Pages não executa banco, checkout, ERP ou PDV. As alterações operacionais estão na aplicação React/Express e precisam ser publicadas em um servidor compatível.
 
 Consulte [AUDITORIA_OPERACIONAL.md](AUDITORIA_OPERACIONAL.md) para alterações, testes executados e pendências.
+
+## Loja e caixa com localStorage
+
+A versão `/local/` reúne loja, produtos, estoque, pedidos, PDV, caixa, relatórios e backup no mesmo navegador. O acesso administrativo tem senha local e o pacote estático pode reabrir sem internet após o primeiro carregamento.
+
+Execute `npm run build:local` para gerar os arquivos estáticos de `local/`. O menu Painel/PDV da apresentação também oferece esse acesso. Leia [PDV_LOCAL.md](PDV_LOCAL.md) para começar, fazer backup e conectar ao servidor.
+
+Os pedidos e dados locais não são compartilhados automaticamente entre computadores. Para clientes de outros dispositivos e pagamentos reais, utilize a loja conectada ao backend e ao gateway.

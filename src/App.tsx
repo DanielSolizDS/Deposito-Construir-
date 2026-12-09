@@ -37,6 +37,8 @@ const PdvPage = lazy(() => import('./pages/pdv/PdvPage.tsx').then(m => ({default
 
 const CalculatorsPage = lazy(() => import('./pages/storefront/CalculatorsPage.tsx').then(m => ({default:m.CalculatorsPage})));
 
+const LocalCommercePage = lazy(() => import('./pages/local/LocalCommercePage.tsx').then(m => ({default:m.LocalCommercePage})));
+
 interface BootstrapData {
   categories: Category[];
   brands: Brand[];
@@ -201,6 +203,8 @@ function RouterApp() {
       url: window.location.origin,
     });
   }, [cleanPath, bootstrap.settings]);
+
+  if (cleanPath === '/local') return <LocalCommercePage onNavigate={navigate} />;
 
   // Rotas do PDV
   if (cleanPath === '/admin/pdv') {

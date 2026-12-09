@@ -51,16 +51,16 @@ interface NavItem {
 }
 
 export const ADMIN_NAV_ITEMS: NavItem[] = [
-  { key: 'dashboard', label: 'Dashboard', icon: LayoutDashboard, roles: ['proprietario', 'admin', 'gerente', 'financeiro', 'vendedor', 'caixa', 'estoquista', 'entregador'] },
+  { key: 'dashboard', label: 'Resumo', icon: LayoutDashboard, roles: ['proprietario', 'admin', 'gerente', 'financeiro', 'vendedor', 'caixa', 'estoquista', 'entregador'] },
   { key: 'produtos', label: 'Produtos', icon: Package, roles: ['proprietario', 'admin', 'gerente', 'estoquista', 'vendedor'] },
   { key: 'categorias', label: 'Categorias e Marcas', icon: FolderTree, roles: ['proprietario', 'admin', 'gerente', 'estoquista'] },
   { key: 'estoque', label: 'Estoque', icon: Boxes, roles: ['proprietario', 'admin', 'gerente', 'estoquista', 'vendedor'] },
-  { key: 'pedidos', label: 'Pedidos Online', icon: ShoppingBag, roles: ['proprietario', 'admin', 'gerente', 'estoquista', 'vendedor', 'caixa', 'entregador'] },
+  { key: 'pedidos', label: 'Pedidos da loja', icon: ShoppingBag, roles: ['proprietario', 'admin', 'gerente', 'estoquista', 'vendedor', 'caixa', 'entregador'] },
   { key: 'clientes', label: 'Clientes e Fiado', icon: Users, roles: ['proprietario', 'admin', 'gerente', 'financeiro', 'vendedor', 'caixa'] },
   { key: 'compras', label: 'Fornecedores e Compras', icon: ClipboardList, roles: ['proprietario', 'admin', 'gerente', 'estoquista', 'financeiro'] },
   { key: 'entregas', label: 'Entregas e Frete', icon: Truck, roles: ['proprietario', 'admin', 'gerente', 'estoquista', 'vendedor', 'entregador'] },
   { key: 'financeiro', label: 'Financeiro', icon: DollarSign, roles: ['proprietario', 'admin', 'gerente', 'financeiro', 'caixa'] },
-  { key: 'marketing', label: 'Marketing e Orçamentos', icon: Tag, roles: ['proprietario', 'admin', 'gerente', 'vendedor'] },
+  { key: 'marketing', label: 'Orçamentos e divulgação', icon: Tag, roles: ['proprietario', 'admin', 'gerente', 'vendedor'] },
   { key: 'relatorios', label: 'Relatórios', icon: BarChart3, roles: ['proprietario', 'admin', 'gerente', 'financeiro'] },
   { key: 'configuracoes', label: 'Configurações', icon: Settings, roles: ['proprietario', 'admin', 'gerente'] },
   { key: 'auditoria', label: 'Auditoria', icon: Shield, roles: ['proprietario', 'admin', 'gerente'] },
@@ -114,6 +114,7 @@ export function AdminLayout({
       </div>
 
       <div className="p-3">
+        {canOpenPdv && <a href="/local/" className="w-full mb-2 px-3 py-2 rounded-lg bg-white/10 text-sm text-left">Loja e PDV neste navegador</a>}
         {canOpenPdv && (
           <button
             type="button"

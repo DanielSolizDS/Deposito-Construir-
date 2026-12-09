@@ -12,29 +12,29 @@ const paths = [
   {
     title: "Entrar na loja",
     description:
-      "Encontre materiais, confira a disponibilidade e compre online.",
+      "Escolha os materiais e faça seu pedido.",
     path: "/catalogo",
     icon: ShoppingBag,
-    label: "Explorar catálogo",
+    label: "Ver produtos",
   },
   {
     title: "Solicitar orçamento",
     description:
-      "Envie sua lista de materiais e organize a próxima etapa da obra.",
+      "Envie a lista da sua obra para receber os preços.",
     path: "/orcamento",
     icon: ClipboardList,
     label: "Montar orçamento",
   },
   {
     title: "Calcular materiais",
-    description: "Calcule áreas, volumes e consumo com as medidas da sua obra.",
+    description: "Descubra quanto material você precisa.",
     path: "/calculadoras",
     icon: Calculator,
     label: "Abrir calculadoras",
   },
   {
     title: "Atendimento e loja física",
-    description: "Consulte nossos canais de contato, localização e horários.",
+    description: "Veja como falar com a loja e retirar seu pedido.",
     path: "/contato",
     icon: MapPin,
     label: "Ver atendimento",

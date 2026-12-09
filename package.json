@@ -6,14 +6,15 @@
   "scripts": {
     "dev": "node --import tsx server.ts",
     "start": "node --import tsx server.ts",
-    "build": "vite build",
+    "build": "npm run build:local && vite build",
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit",
     "test": "node --import tsx --test tests/*.test.ts",
     "typecheck": "tsc --noEmit",
-    "test:ui": "playwright test",
-    "create-owner": "node --import tsx scripts/create-owner.ts"
+    "test:ui": "npm run build:local && playwright test",
+    "create-owner": "node --import tsx scripts/create-owner.ts",
+    "build:local": "node --import tsx scripts/build-local.ts"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",

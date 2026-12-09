@@ -25,6 +25,18 @@ export function createApp() {
 
   const app = express();
   app.set('trust proxy', 1);
+  const localOrigins=new Set((process.env.LOCAL_APP_ORIGINS||'').split(',').map(value=>value.trim()).filter(value=>/^https?:\/\//.test(value)));
+  app.use('/api',(req,res,next)=>{
+    const origin=req.get('Origin');
+    if(origin&&localOrigins.has(origin)){
+      res.setHeader('Access-Control-Allow-Origin',origin);res.vary('Origin');
+      res.setHeader('Access-Control-Allow-Credentials','true');
+      res.setHeader('Access-Control-Allow-Methods','GET,POST,PUT,PATCH,DELETE,OPTIONS');
+      res.setHeader('Access-Control-Allow-Headers','Content-Type,Authorization,X-Requested-With,Idempotency-Key');
+      if(req.method==='OPTIONS'){res.sendStatus(204);return;}
+    }else if(req.method==='OPTIONS'){res.sendStatus(403);return;}
+    res.setHeader('Cache-Control','no-store');next();
+  });
 
   // Headers de segurança compatíveis com iframe
   app.use((_req, res, next) => {

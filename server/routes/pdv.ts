@@ -175,6 +175,13 @@ pdvRouter.post('/register/close', requireRole('proprietario', 'admin', 'gerente'
   res.json({ register: closed, message: 'Caixa fechado com sucesso.' });
 });
 
+pdvRouter.get('/catalog', (req: AuthRequest,res) => {
+  const after=Math.max(0,Math.floor(Number(req.query.after)||0));
+  const rows=db.prepare(`SELECT p.*,c.name category_name,b.name brand_name FROM products p JOIN categories c ON c.id=p.category_id JOIN brands b ON b.id=p.brand_id WHERE p.id>? AND p.active=1 AND p.sell_pdv=1 ORDER BY p.id LIMIT 101`).all(after) as Array<Record<string,unknown>>;
+  const page=rows.slice(0,100);
+  res.json({items:page.map(row=>({...mapPdvProduct(row),...(['proprietario','admin','gerente','financeiro'].includes(req.user!.role)?{cost_cents:row.cost_cents}:{})})),nextAfter:rows.length>100?Number(page[page.length-1].id):null});
+});
+
 pdvRouter.get('/products/search', (req, res) => {
   const raw = String(req.query.q || '').trim();
   if (!raw) {
@@ -331,6 +338,7 @@ pdvRouter.post('/sales', async (req: AuthRequest, res) => {
 
   try {
     const result = db.transaction(() => {
+      if(status==='concluida' && req.body?.expected_register_id!==undefined && req.body.expected_register_id!==openReg?.id) throw new Error('O caixa mudou. Confira a sessão antes de enviar a venda.');
       let subtotalCents = 0;
       const resolvedItems: Array<{
         product_id: number;
@@ -432,6 +440,7 @@ pdvRouter.post('/sales', async (req: AuthRequest, res) => {
       const totalCents = subtotalCents - discountCents + deliveryFee;
       if (!Number.isSafeInteger(totalCents) || totalCents < 0 || !Number.isSafeInteger(deliveryFee)) throw new Error('Total da venda inválido.');
 
+      if(req.body?.expected_total_cents!==undefined && req.body.expected_total_cents!==totalCents) throw new Error('Os preços mudaram. Confira a venda local antes de enviar.');
       let customerName = 'Consumidor Final';
       let customerPhone = '';
       if (customerId) {

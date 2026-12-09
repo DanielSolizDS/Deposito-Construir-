@@ -64,6 +64,8 @@ function playBeep(freq = 880, duration = 0.08, type: OscillatorType = 'sine'): v
 
 export function PdvPage({ onNavigate }: { onNavigate: (path: string) => void }) {
   const { user } = useAuth();
+  const [company,setCompany]=useState<Record<string,string>>({name:'Depósito Construir'});
+  useEffect(()=>{apiFetch<{settings:{company?:Record<string,string>}}>('/api/public/bootstrap').then(r=>setCompany(r.settings.company||{name:'Depósito Construir'})).catch(()=>{});},[]);
   const searchInputRef = useRef<HTMLInputElement>(null);
 
   // Estado do Caixa
@@ -122,7 +124,7 @@ export function PdvPage({ onNavigate }: { onNavigate: (path: string) => void }) 
 
   // Autorização Gerencial
   const [mgrModalOpen, setMgrModalOpen] = useState(false);
-  const [mgrEmail, setMgrEmail] = useState('gerente@depositoconstruir.com.br');
+  const [mgrEmail, setMgrEmail] = useState('');
   const [mgrPass, setMgrPass] = useState('');
   const [mgrAction, setMgrAction] = useState<{ type: 'discount' | 'cancel_sale'; saleId?: number; reason?: string } | null>(null);
 
@@ -180,8 +182,8 @@ export function PdvPage({ onNavigate }: { onNavigate: (path: string) => void }) 
     pageSize: mode,
     lines: [
       { kind: 'title', text: 'DEPÓSITO CONSTRUIR', align: mode === '80mm' ? 'center' : 'left' },
-      { kind: 'subtitle', text: 'Da fundação ao acabamento · CNPJ 12.345.678/0001-90', align: mode === '80mm' ? 'center' : 'left', muted: true },
-      { kind: 'subtitle', text: 'Av. Brasil, 1450 - São Paulo/SP', align: mode === '80mm' ? 'center' : 'left', muted: true },
+      { kind: 'subtitle', text: company.cnpj ? `CNPJ ${company.cnpj}` : 'Comprovante não fiscal', align: mode === '80mm' ? 'center' : 'left', muted: true },
+      { kind: 'subtitle', text: company.address || 'Endereço não cadastrado', align: mode === '80mm' ? 'center' : 'left', muted: true },
       { kind: 'divider' },
       { kind: 'text', text: `VENDA #${sale.sale_number} · ${String(sale.status || '').toUpperCase()}`, bold: true, align: mode === '80mm' ? 'center' : 'left' },
       { kind: 'subtitle', text: formatDateTimeBR(sale.created_at), align: mode === '80mm' ? 'center' : 'left', muted: true },
@@ -1120,8 +1122,8 @@ export function PdvPage({ onNavigate }: { onNavigate: (path: string) => void }) 
             <div className="p-3 rounded-[8px] bg-[var(--cor-fundo)] text-[var(--cor-texto)] flex items-center gap-3 border border-[var(--cor-borda)]">
               <QrCode className="w-11 h-11 text-[var(--cor-grafite)] shrink-0" />
               <div>
-                <div className="font-bold">QR Code PIX Gerado no Caixa</div>
-                <div className="text-[var(--cor-texto-suave)]">Chave CNPJ: 12.345.678/0001-90 · Depósito Construir</div>
+                <div className="font-bold">PIX recebido no banco</div>
+                <div className="text-[var(--cor-texto-suave)]">Confirme o recebimento no banco antes de registrar o pagamento.</div>
               </div>
             </div>
           )}

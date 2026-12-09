@@ -16,16 +16,24 @@ export default defineConfig({
       : {},
     trace: "retain-on-failure",
   },
-  webServer: {
-    command: "npm run dev",
-    url: "http://127.0.0.1:3107/api/public/bootstrap",
-    reuseExistingServer: false,
-    env: {
-      NODE_ENV: "test",
-      DISABLE_HMR: "true",
-      PORT: "3107",
-      DB_PATH: path.join(os.tmpdir(), `construir-ui-${process.pid}.db`),
-      PAYMENT_GATEWAY_MODE: "sandbox",
+  webServer: [
+    {
+      command: "npm run dev",
+      url: "http://127.0.0.1:3107/api/public/bootstrap",
+      reuseExistingServer: false,
+      env: {
+        NODE_ENV: "test",
+        LOCAL_APP_ORIGINS: "http://127.0.0.1:3108",
+        DISABLE_HMR: "true",
+        PORT: "3107",
+        DB_PATH: path.join(os.tmpdir(), `construir-ui-${process.pid}.db`),
+        PAYMENT_GATEWAY_MODE: "sandbox",
+      },
     },
-  },
+    {
+      command: "node --import tsx scripts/serve-local-test.ts",
+      url: "http://127.0.0.1:3108/",
+      reuseExistingServer: false,
+    },
+  ],
 });

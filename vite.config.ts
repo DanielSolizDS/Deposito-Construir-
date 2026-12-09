@@ -25,6 +25,10 @@ export default defineConfig(() => {
           if (fs.existsSync(distDir) && fs.existsSync(srcAssets)) {
             fs.cpSync(srcAssets, distAssets, {recursive: true, force: true});
           }
+          const localApp = path.resolve(import.meta.dirname, 'local');
+          if (fs.existsSync(localApp)) {
+            fs.cpSync(localApp, path.join(distDir, 'local'), {recursive: true, force: true});
+          }
         },
       },
     ],
