@@ -29,6 +29,7 @@ import {
   type LocalPayment,
   type LocalProduct,
 } from "../../local/commerce.ts";
+import { demoDetails, demoProducts } from "../../local/demoCatalog.ts";
 import { lineTotalCents } from "../../../shared/commerce.ts";
 import {
   formatBRL,
@@ -600,21 +601,29 @@ export function LocalCommercePage({
             <div className="local-product-grid">
               {filteredProducts
                 .slice((currentPage - 1) * 12, currentPage * 12)
-                .map((p) => (
+                .map((p) => {
+                  const demo = standalone ? demoDetails.get(p.id) : undefined;
+                  return (
                   <article className="local-card" key={p.id}>
                     <div className="local-product-icon">
-                      <Package size={34} />
+                      {demo ? (
+                        <img src={`../src/assets/images/${demo.image}`} alt="" loading="lazy" />
+                      ) : (
+                        <Package size={34} />
+                      )}
                     </div>
                     <small>{p.category || "Materiais de construção"}</small>
                     <h2>{p.name}</h2>
                     <span className="muted">
                       {p.sku} · {p.unit}
                     </span>
+                    {demo && <p>{demo.description}</p>}
                     <strong className="local-price">
                       {formatBRL(p.priceCents)} <small>/ {p.unit}</small>
                     </strong>
                     <p>
                       {formatQtyBR(available(data, p))} {p.unit} disponível
+                      {demo && " · Demonstração"}
                     </p>
                     <button
                       className="primary"
@@ -628,7 +637,8 @@ export function LocalCommercePage({
                       Adicionar ao carrinho
                     </button>
                   </article>
-                ))}
+                  );
+                })}
             </div>
             {catalogPages > 1 && (
               <nav className="local-inline" aria-label="Páginas da loja">
@@ -678,6 +688,19 @@ export function LocalCommercePage({
                 <span>Os mesmos produtos aparecem na loja e no caixa.</span>
               </div>
               <div className="local-inline">
+                {standalone && (
+                  <button
+                    disabled={busy}
+                    onClick={() =>
+                      run(
+                        () => repository.loadDemoCatalog(demoProducts),
+                        "Catálogo de demonstração disponível neste navegador.",
+                      )
+                    }
+                  >
+                    Carregar catálogo de demonstração
+                  </button>
+                )}
                 <button disabled={busy} onClick={importCatalog}>
                   <RefreshCw size={17} />
                   Importar do sistema
@@ -1635,6 +1658,17 @@ export function LocalCommercePage({
                       "t",
                       "L",
                       "mt",
+                      "m",
+                      "barra",
+                      "balde",
+                      "chapa",
+                      "kit",
+                      "lata",
+                      "pacote",
+                      "par",
+                      "peça",
+                      "pote",
+                      "rolo",
                       "m²",
                       "m³",
                     ].map((u) => (

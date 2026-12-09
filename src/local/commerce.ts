@@ -508,6 +508,17 @@ export class LocalCommerce {
       return id;
     });
   }
+  loadDemoCatalog(products: LocalProduct[]) {
+    return this.commit("Catálogo de demonstração carregado", (data) => {
+      const skus = new Set(data.products.map((product) => product.sku.toUpperCase()));
+      const ids = new Set(data.products.map((product) => product.id));
+      const additions = products.filter(
+        (product) => !skus.has(product.sku) && !ids.has(product.id),
+      );
+      data.products.push(...additions);
+      return additions.length;
+    });
+  }
   setItems(kind: "cart" | "pdv", items: LocalItem[]) {
     return this.commit(
       "Lista de compra atualizada",

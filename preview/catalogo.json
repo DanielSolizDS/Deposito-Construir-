@@ -1,0 +1,543 @@
+{
+  "departments": [
+    {
+      "name": "Areia",
+      "legacyUnit": "m³ • Metro cúbico",
+      "section": "fundacao",
+      "image": "prod_areia_construcao_1795455645268.jpg",
+      "calculator": "volume"
+    },
+    {
+      "name": "Pedra brita",
+      "legacyUnit": "m³ • Metro cúbico",
+      "section": "fundacao",
+      "image": "prod_pedra_brita_1795455645527.jpg",
+      "calculator": "volume"
+    },
+    {
+      "name": "Cimento e argamassa",
+      "legacyUnit": "Saco • Conforme embalagem",
+      "section": "fundacao",
+      "image": "prod_cimento_argamassa_1795455643951.jpg",
+      "calculator": "area"
+    },
+    {
+      "name": "Pisos e porcelanatos",
+      "legacyUnit": "m² • Área de aplicação",
+      "section": "acabamento",
+      "image": "prod_porcelanato_piso_1795455644176.jpg",
+      "calculator": "area"
+    },
+    {
+      "name": "Tintas e acabamento",
+      "legacyUnit": "L • Litros por embalagem",
+      "section": "acabamento",
+      "image": "prod_tinta_balde_1795455645280.jpg",
+      "calculator": "area"
+    },
+    {
+      "name": "Cabos elétricos",
+      "legacyUnit": "m • Metro linear",
+      "section": "instalacoes",
+      "image": "prod_cabo_eletrico_1795455645103.jpg",
+      "calculator": "linear"
+    },
+    {
+      "name": "Tubos e hidráulica",
+      "legacyUnit": "m • Metro linear / peça",
+      "section": "instalacoes",
+      "image": "prod_tubos_hidraulica_1795455645114.jpg",
+      "calculator": "linear"
+    },
+    {
+      "name": "Ferragens e fixação",
+      "legacyUnit": "Unidade / embalagem",
+      "section": "fundacao",
+      "image": "prod_ferragens_fixacao_1795455644990.jpg",
+      "calculator": "linear"
+    },
+    {
+      "name": "Telhas e coberturas",
+      "legacyUnit": "Peça • Área de cobertura",
+      "section": "fundacao",
+      "image": "prod_telha_cobertura_1795455644876.jpg",
+      "calculator": "area"
+    },
+    {
+      "name": "Madeiras e esquadrias",
+      "legacyUnit": "Peça / metro linear",
+      "section": "fundacao",
+      "image": "prod_madeira_esquadria_1795455644838.jpg",
+      "calculator": "linear"
+    },
+    {
+      "name": "Louças e metais",
+      "legacyUnit": "Unidade",
+      "section": "acabamento",
+      "image": "prod_loucas_metais_1795455645165.jpg",
+      "calculator": null
+    },
+    {
+      "name": "Ferramentas manuais",
+      "legacyUnit": "Unidade",
+      "section": "instalacoes",
+      "image": "prod_ferramenta_manual_1795455645124.jpg",
+      "calculator": null
+    },
+    {
+      "name": "Ferramentas elétricas",
+      "legacyUnit": "Unidade",
+      "section": "instalacoes",
+      "image": "prod_ferramenta_eletrica_1795455645030.jpg",
+      "calculator": null
+    },
+    {
+      "name": "Equipamentos de proteção",
+      "legacyUnit": "Unidade",
+      "section": "instalacoes",
+      "image": "prod_epi_seguranca_1795455648448.jpg",
+      "calculator": null
+    },
+    {
+      "name": "Blocos e alvenaria",
+      "legacyUnit": "un",
+      "section": "fundacao",
+      "image": "media_1795455314459_92dbd826.jpg",
+      "calculator": null
+    }
+  ],
+  "products": [
+    {
+      "sku": "ARE-01",
+      "name": "Areia média lavada a granel",
+      "department": 0,
+      "unit": "m³",
+      "priceCents": 14990,
+      "stock": 30,
+      "description": "Agregado médio para argamassas, contrapisos e concreto conforme o traço."
+    },
+    {
+      "sku": "ARE-02",
+      "name": "Areia fina peneirada a granel",
+      "department": 0,
+      "unit": "m³",
+      "priceCents": 16990,
+      "stock": 20,
+      "description": "Granulometria fina para acabamento de reboco e argamassas."
+    },
+    {
+      "sku": "ARE-03",
+      "name": "Areia média ensacada 20 kg",
+      "department": 0,
+      "unit": "saco",
+      "priceCents": 1090,
+      "stock": 80,
+      "description": "Embalagem de 20 kg para pequenas reformas."
+    },
+    {
+      "sku": "BRI-01",
+      "name": "Brita nº 1 a granel",
+      "department": 1,
+      "unit": "m³",
+      "priceCents": 17990,
+      "stock": 20,
+      "description": "Pedra britada para concreto e bases conforme especificação da obra."
+    },
+    {
+      "sku": "BRI-02",
+      "name": "Pedrisco a granel",
+      "department": 1,
+      "unit": "m³",
+      "priceCents": 18990,
+      "stock": 15,
+      "description": "Agregado fino para concretos e drenagem de pequenos espaços."
+    },
+    {
+      "sku": "BRI-03",
+      "name": "Brita nº 1 ensacada 20 kg",
+      "department": 1,
+      "unit": "saco",
+      "priceCents": 1290,
+      "stock": 60,
+      "description": "Pedra britada em saco de 20 kg para reparos e pequenas concretagens."
+    },
+    {
+      "sku": "CIM-01",
+      "name": "Cimento Portland CP II 50 kg",
+      "department": 2,
+      "unit": "saco",
+      "priceCents": 4090,
+      "stock": 100,
+      "description": "Uso geral em concretos, argamassas e contrapisos conforme o traço."
+    },
+    {
+      "sku": "ARG-01",
+      "name": "Argamassa AC-I cinza 20 kg",
+      "department": 2,
+      "unit": "saco",
+      "priceCents": 1790,
+      "stock": 60,
+      "description": "Assentamento de cerâmica em área interna, conforme a embalagem."
+    },
+    {
+      "sku": "ARG-02",
+      "name": "Argamassa AC-II cinza 20 kg",
+      "department": 2,
+      "unit": "saco",
+      "priceCents": 2690,
+      "stock": 50,
+      "description": "Assentamento de cerâmica em áreas internas e externas compatíveis."
+    },
+    {
+      "sku": "ARG-03",
+      "name": "Argamassa AC-III cinza 20 kg",
+      "department": 2,
+      "unit": "saco",
+      "priceCents": 4690,
+      "stock": 45,
+      "description": "Assentamento de porcelanato compatível em áreas internas e externas."
+    },
+    {
+      "sku": "GES-01",
+      "name": "Gesso em pó 1 kg",
+      "department": 2,
+      "unit": "pacote",
+      "priceCents": 490,
+      "stock": 50,
+      "description": "Para pequenos reparos, molduras e acabamentos internos secos."
+    },
+    {
+      "sku": "CAL-01",
+      "name": "Cal hidratada CH-III 20 kg",
+      "department": 2,
+      "unit": "saco",
+      "priceCents": 2190,
+      "stock": 40,
+      "description": "Componente para argamassa, conforme o traço da obra."
+    },
+    {
+      "sku": "PIS-01",
+      "name": "Piso cerâmico acetinado 60 × 60 cm",
+      "department": 3,
+      "unit": "m²",
+      "priceCents": 3990,
+      "stock": 85,
+      "description": "Peças de 60 × 60 cm para áreas internas. Preço por metro quadrado."
+    },
+    {
+      "sku": "PIS-02",
+      "name": "Porcelanato acetinado 84 × 84 cm",
+      "department": 3,
+      "unit": "m²",
+      "priceCents": 8990,
+      "stock": 65,
+      "description": "Acabamento acetinado. Confira a indicação de uso antes de instalar."
+    },
+    {
+      "sku": "REJ-01",
+      "name": "Rejunte acrílico branco 1 kg",
+      "department": 3,
+      "unit": "pote",
+      "priceCents": 3590,
+      "stock": 32,
+      "description": "Rejunte pronto para uso em revestimentos compatíveis."
+    },
+    {
+      "sku": "TIN-01",
+      "name": "Tinta acrílica fosca branco-neve 18 L",
+      "department": 4,
+      "unit": "lata",
+      "priceCents": 14990,
+      "stock": 20,
+      "description": "Tinta para paredes internas. Rendimento varia conforme a superfície."
+    },
+    {
+      "sku": "TIN-02",
+      "name": "Tinta acrílica fosca branca 3,6 L",
+      "department": 4,
+      "unit": "lata",
+      "priceCents": 6490,
+      "stock": 28,
+      "description": "Embalagem de 3,6 L para ambientes internos e retoques."
+    },
+    {
+      "sku": "MAS-01",
+      "name": "Massa corrida PVA 25 kg",
+      "department": 4,
+      "unit": "balde",
+      "priceCents": 8990,
+      "stock": 22,
+      "description": "Nivelamento de paredes internas em áreas secas antes da pintura."
+    },
+    {
+      "sku": "ELE-01",
+      "name": "Cabo flexível 2,5 mm² 750 V",
+      "department": 5,
+      "unit": "m",
+      "priceCents": 289,
+      "stock": 200,
+      "description": "Venda por metro. Use a bitola definida no projeto elétrico."
+    },
+    {
+      "sku": "ELE-02",
+      "name": "Cabo flexível 4 mm² 750 V",
+      "department": 5,
+      "unit": "m",
+      "priceCents": 459,
+      "stock": 160,
+      "description": "Venda por metro. Dimensionamento conforme o circuito."
+    },
+    {
+      "sku": "ELE-03",
+      "name": "Cabo flexível 1,5 mm² 750 V",
+      "department": 5,
+      "unit": "m",
+      "priceCents": 189,
+      "stock": 200,
+      "description": "Condutor flexível vendido por metro, conforme projeto elétrico."
+    },
+    {
+      "sku": "HID-01",
+      "name": "Tubo PVC esgoto DN 100 × 6 m",
+      "department": 6,
+      "unit": "barra",
+      "priceCents": 8990,
+      "stock": 26,
+      "description": "Barra de 6 m para instalações sanitárias por gravidade."
+    },
+    {
+      "sku": "HID-02",
+      "name": "Tubo soldável água fria 25 mm × 6 m",
+      "department": 6,
+      "unit": "barra",
+      "priceCents": 3290,
+      "stock": 36,
+      "description": "Barra de 6 m para rede de água fria com conexões soldáveis."
+    },
+    {
+      "sku": "HID-03",
+      "name": "Joelho PVC soldável 90° × 25 mm",
+      "department": 6,
+      "unit": "un",
+      "priceCents": 290,
+      "stock": 120,
+      "description": "Conexão para mudança de direção em rede de água fria."
+    },
+    {
+      "sku": "FIX-01",
+      "name": "Bucha de nylon 8 mm com parafuso",
+      "department": 7,
+      "unit": "un",
+      "priceCents": 150,
+      "stock": 250,
+      "description": "Conjunto para fixação em base compatível."
+    },
+    {
+      "sku": "FIX-02",
+      "name": "Prego com cabeça 18 × 27, 1 kg",
+      "department": 7,
+      "unit": "pacote",
+      "priceCents": 1990,
+      "stock": 40,
+      "description": "Pacote de 1 kg para serviços de carpintaria e formas."
+    },
+    {
+      "sku": "FIX-03",
+      "name": "Arame recozido nº 18, 1 kg",
+      "department": 7,
+      "unit": "rolo",
+      "priceCents": 1890,
+      "stock": 44,
+      "description": "Rolo de 1 kg para amarrações de obra."
+    },
+    {
+      "sku": "TEL-01",
+      "name": "Telha ondulada fibrocimento 2,44 × 1,10 m",
+      "department": 8,
+      "unit": "un",
+      "priceCents": 5790,
+      "stock": 35,
+      "description": "Chapa de 5 mm. Considere transpasse e inclinação do fabricante."
+    },
+    {
+      "sku": "TEL-02",
+      "name": "Telha colonial PVC 2,30 × 0,86 m",
+      "department": 8,
+      "unit": "un",
+      "priceCents": 10990,
+      "stock": 20,
+      "description": "Perfil colonial para coberturas leves conforme manual de instalação."
+    },
+    {
+      "sku": "TEL-03",
+      "name": "Telha cerâmica modelo portuguesa",
+      "department": 8,
+      "unit": "un",
+      "priceCents": 349,
+      "stock": 180,
+      "description": "Peça cerâmica. Calcule a quantidade pela área útil do modelo."
+    },
+    {
+      "sku": "MAD-01",
+      "name": "Sarrafo de pinus 2,5 × 5 cm × 3 m",
+      "department": 9,
+      "unit": "peça",
+      "priceCents": 1490,
+      "stock": 50,
+      "description": "Peça de 3 m para travamentos e serviços de carpintaria."
+    },
+    {
+      "sku": "MAD-02",
+      "name": "Tábua de pinus 2,5 × 30 cm × 3 m",
+      "department": 9,
+      "unit": "peça",
+      "priceCents": 5990,
+      "stock": 32,
+      "description": "Tábua de 3 m para formas, bancadas e trabalhos de marcenaria."
+    },
+    {
+      "sku": "MAD-03",
+      "name": "Chapa de compensado 12 mm, 2,20 × 1,10 m",
+      "department": 9,
+      "unit": "chapa",
+      "priceCents": 10990,
+      "stock": 20,
+      "description": "Painel para formas e carpintaria, conforme as condições de uso."
+    },
+    {
+      "sku": "LOU-01",
+      "name": "Vaso sanitário branco com caixa acoplada",
+      "department": 10,
+      "unit": "kit",
+      "priceCents": 39990,
+      "stock": 12,
+      "description": "Conjunto com bacia e caixa acoplada para banheiro."
+    },
+    {
+      "sku": "LOU-02",
+      "name": "Torneira de mesa para lavatório 1/2 pol.",
+      "department": 10,
+      "unit": "un",
+      "priceCents": 6990,
+      "stock": 24,
+      "description": "Instalação em bancada ou louça com furo compatível."
+    },
+    {
+      "sku": "LOU-03",
+      "name": "Cuba de apoio branca 35 cm",
+      "department": 10,
+      "unit": "un",
+      "priceCents": 11990,
+      "stock": 14,
+      "description": "Cuba para bancada. Confira o espaço para válvula e torneira."
+    },
+    {
+      "sku": "FER-01",
+      "name": "Trena emborrachada 5 m",
+      "department": 11,
+      "unit": "un",
+      "priceCents": 2490,
+      "stock": 32,
+      "description": "Fita métrica retrátil com trava para medições de obra."
+    },
+    {
+      "sku": "FER-02",
+      "name": "Colher de pedreiro 8 pol.",
+      "department": 11,
+      "unit": "un",
+      "priceCents": 2790,
+      "stock": 26,
+      "description": "Lâmina de aço para distribuição de argamassa."
+    },
+    {
+      "sku": "FER-03",
+      "name": "Nível de alumínio 40 cm",
+      "department": 11,
+      "unit": "un",
+      "priceCents": 3990,
+      "stock": 22,
+      "description": "Ferramenta com bolhas para conferir prumo e nivelamento."
+    },
+    {
+      "sku": "FEL-01",
+      "name": "Furadeira de impacto 650 W, 127 V",
+      "department": 12,
+      "unit": "un",
+      "priceCents": 24990,
+      "stock": 10,
+      "description": "Mandril de 13 mm. Confira a tensão e a broca para cada material."
+    },
+    {
+      "sku": "FEL-02",
+      "name": "Esmerilhadeira 4½ pol., 850 W, 127 V",
+      "department": 12,
+      "unit": "un",
+      "priceCents": 29990,
+      "stock": 8,
+      "description": "Compatível com discos de 115 mm indicados para a operação."
+    },
+    {
+      "sku": "FEL-03",
+      "name": "Parafusadeira a bateria 12 V",
+      "department": 12,
+      "unit": "kit",
+      "priceCents": 27990,
+      "stock": 9,
+      "description": "Para montagem e fixação leve em materiais compatíveis."
+    },
+    {
+      "sku": "EPI-01",
+      "name": "Capacete de segurança com suspensão",
+      "department": 13,
+      "unit": "un",
+      "priceCents": 2990,
+      "stock": 38,
+      "description": "Proteção para a cabeça. Confirme o CA e a classe no modelo escolhido."
+    },
+    {
+      "sku": "EPI-02",
+      "name": "Óculos de proteção incolor",
+      "department": 13,
+      "unit": "un",
+      "priceCents": 990,
+      "stock": 62,
+      "description": "Para proteção ocular conforme a atividade e o CA do modelo."
+    },
+    {
+      "sku": "EPI-03",
+      "name": "Luva de proteção com palma nitrílica",
+      "department": 13,
+      "unit": "par",
+      "priceCents": 1290,
+      "stock": 58,
+      "description": "Apoio para manuseio de materiais secos, conforme o CA do modelo."
+    },
+    {
+      "sku": "ALV-01",
+      "name": "Bloco cerâmico de vedação 9 × 19 × 19 cm",
+      "department": 14,
+      "unit": "un",
+      "priceCents": 149,
+      "stock": 600,
+      "description": "Bloco vazado para vedação interna ou externa, conforme projeto."
+    },
+    {
+      "sku": "ALV-02",
+      "name": "Bloco de concreto 14 × 19 × 39 cm",
+      "department": 14,
+      "unit": "un",
+      "priceCents": 449,
+      "stock": 260,
+      "description": "Peça para alvenaria. Confirme a classe exigida antes de aplicar."
+    },
+    {
+      "sku": "ALV-03",
+      "name": "Canaleta de concreto 14 × 19 × 39 cm",
+      "department": 14,
+      "unit": "un",
+      "priceCents": 579,
+      "stock": 180,
+      "description": "Peça em U para vergas, contravergas e cintas conforme projeto."
+    }
+  ]
+}
