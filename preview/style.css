@@ -83,3 +83,7 @@ div.wrap.next-steps{margin-top:0;padding-bottom:40px;width:100%}
 .dropdown{width:auto;right:12px}
 }
 @media(max-width:490px){.calc-pick{gap:6px}.calc-pick a{padding:10px 4px}.calc-pick strong{font-size:12px}.calc-pick small{font-size:10px}.catalog .card .muted{display:none}.next-steps a{flex:1 1 100%}}
+
+/* Instagram */
+.ig-button{display:inline-flex;align-items:center;min-height:40px;margin-top:8px}
+@media(min-width:851px){.footer-contact.footer-ig{margin-right:0}}
