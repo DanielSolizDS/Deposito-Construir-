@@ -114,3 +114,13 @@ div.wrap.next-steps{margin-top:0;padding-bottom:40px;width:100%}
 .steps-ig{margin:18px 0 0;font-size:13px}.steps-ig a{color:#a94300;font-weight:700}
 @media(max-width:490px){.film{min-height:400px}.film-media::after{background:#14181bc4}.offer-slide,.offer-slide img{height:180px}.offer-slide>span{padding:16px}}
 @media(prefers-reduced-motion:reduce){.film-media img{animation:none}}
+
+/* Tela larga: aproveita a largura, sem faixas vazias nas laterais */
+@media(min-width:851px){.wrap{max-width:2560px;padding-left:clamp(24px,2.5vw,48px);padding-right:clamp(24px,2.5vw,48px)}.view-heading.inner{padding-left:0;padding-right:0}}
+@media(min-width:1500px){
+.film{min-height:520px}
+.offer-slide,.offer-slide img{height:300px}
+.home-cat img{aspect-ratio:16/10}
+.home-cat span{font-size:15px}
+.card img{height:240px;object-fit:cover;padding:0}
+}
