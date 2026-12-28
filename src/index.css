@@ -300,3 +300,6 @@
 @media(max-width:1100px){.pos-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.pos-pay{grid-column:1/-1}}
 @media(max-width:767px){.local-main.is-pos{padding:10px 10px 24px}.pos-grid{grid-template-columns:minmax(0,1fr)}.local-product-list.pos-tiles{grid-template-columns:repeat(2,minmax(0,1fr));max-height:300px}.pos-lines>div{grid-template-columns:auto minmax(0,1fr) 64px auto;row-gap:4px}.pos-lines em{grid-column:2/4}.pos-keys,.pos-bar time,.pos kbd{display:none}}
 .pos-tiles button img{width:100%;height:74px;object-fit:cover;border-radius:7px;flex:none}
+/* Cartões do caixa com altura do próprio conteúdo (foto, nome e preço sempre visíveis) */
+.local-product-list.pos-tiles{grid-auto-rows:max-content}
+@media(min-width:1101px){.local-back{display:none!important}}
