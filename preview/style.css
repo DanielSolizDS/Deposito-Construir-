@@ -138,10 +138,23 @@ body:not([data-route=inicio]) footer{padding-bottom:84px!important}
 .quote-thumb{width:44px;height:44px;object-fit:cover;border-radius:8px;flex:none}
 
 /* Caminhão de entrega passando na tela inicial */
-.truck-road{position:relative;overflow:hidden;height:92px;background:linear-gradient(#23272a 0 76px,#565e63 76px 92px)}
+.truck-road{position:relative;overflow:hidden;height:140px;background:linear-gradient(#23272a 0 124px,#565e63 124px 140px)}
 .truck-road::after{content:"";position:absolute;left:0;right:0;bottom:7px;height:2px;background:repeating-linear-gradient(90deg,#ffc107 0 22px,transparent 22px 40px)}
-.truck{position:absolute;bottom:7px;left:0;width:180px;height:auto;z-index:1;animation:truck-drive 11s linear infinite}
+.truck{position:absolute;bottom:7px;left:0;width:180px;height:auto;overflow:visible;z-index:1;animation:truck-drive 11s linear infinite}
 .truck .wheel{animation:truck-wheel .7s linear infinite}
 @keyframes truck-drive{from{transform:translateX(-190px)}to{transform:translateX(100vw)}}
 @keyframes truck-wheel{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){.truck{animation:none;left:calc(50% - 90px)}.truck .wheel{animation:none}}
+
+/* Os tijolos caem na caçamba, um de cada vez, enquanto o caminhão passa */
+.truck .brick1{animation:brick1 11s linear infinite}
+@keyframes brick1{0%,12%{opacity:0;transform:translateY(-70px)}13%{opacity:1}20%{transform:translateY(0)}21.5%{transform:translateY(-4px)}23%,100%{opacity:1;transform:translateY(0)}}
+.truck .brick2{animation:brick2 11s linear infinite}
+@keyframes brick2{0%,23%{opacity:0;transform:translateY(-70px)}24%{opacity:1}31%{transform:translateY(0)}32.5%{transform:translateY(-4px)}34%,100%{opacity:1;transform:translateY(0)}}
+.truck .brick3{animation:brick3 11s linear infinite}
+@keyframes brick3{0%,34%{opacity:0;transform:translateY(-70px)}35%{opacity:1}42%{transform:translateY(0)}43.5%{transform:translateY(-4px)}45%,100%{opacity:1;transform:translateY(0)}}
+.truck .brick4{animation:brick4 11s linear infinite}
+@keyframes brick4{0%,45%{opacity:0;transform:translateY(-70px)}46%{opacity:1}53%{transform:translateY(0)}54.5%{transform:translateY(-4px)}56%,100%{opacity:1;transform:translateY(0)}}
+.truck .brick5{animation:brick5 11s linear infinite}
+@keyframes brick5{0%,56%{opacity:0;transform:translateY(-70px)}57%{opacity:1}64%{transform:translateY(0)}65.5%{transform:translateY(-4px)}67%,100%{opacity:1;transform:translateY(0)}}
+@media(prefers-reduced-motion:reduce){.truck .brick{animation:none}}
