@@ -13,12 +13,9 @@ async function setup(page: Page) {
     page.getByRole("heading", { name: "Caixa (PDV)", exact: true }),
   ).toBeVisible();
 }
+// Depois de criada a senha, o aparelho segue liberado ao recarregar.
 async function unlock(page: Page) {
-  await page
-    .getByRole("button", { name: "Acesso da loja", exact: true })
-    .click();
-  await page.getByLabel("Senha da loja", { exact: true }).fill("123456");
-  await page.getByRole("button", { name: "Entrar", exact: true }).click();
+  await page.getByRole("button", { name: "Caixa (PDV)", exact: true }).click();
   await expect(
     page.getByRole("heading", { name: "Caixa (PDV)", exact: true }),
   ).toBeVisible();
@@ -124,7 +121,7 @@ test("Aplicação abre novamente sem internet e conclui venda local após autent
   await context.setOffline(true);
   await page.reload();
   await expect(
-    page.getByRole("button", { name: "Acesso da loja", exact: true }),
+    page.getByRole("button", { name: "Bloquear", exact: true }),
   ).toBeVisible();
   await unlock(page);
   await page.locator(".local-product-list button").first().click();
@@ -331,4 +328,20 @@ test("Comprovante PDF, fechamento e backup restauram o estado financeiro complet
     .click();
   await expect.poll(async () => (await read(page)).products[0].stock).toBe(9.5);
   expect((await read(page)).cash[0].differenceCents).toBe(-100);
+});
+
+test("Senha é lembrada ao sair e voltar, e Bloquear volta a pedir", async ({
+  page,
+}) => {
+  await setup(page);
+  await page.goto("about:blank");
+  await page.goto(local + "#pdv");
+  await expect(
+    page.getByRole("heading", { name: "Caixa (PDV)", exact: true }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Bloquear", exact: true }).click();
+  await page.reload();
+  await expect(
+    page.getByRole("button", { name: "Acesso da loja", exact: true }),
+  ).toBeVisible();
 });

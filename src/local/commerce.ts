@@ -403,7 +403,24 @@ export class LocalCommerce {
     private storage: StorageLike,
     private notify: () => void = () => {},
     private exclusive?: <T>(work: () => T) => Promise<T>,
-  ) {}
+  ) {
+    // O aparelho continua liberado até alguém tocar em "Bloquear". Guarda só o resumo, nunca a senha.
+    try {
+      const owner = this.read().owner;
+      this.unlocked = Boolean(
+        owner && storage.getItem(LOCAL_KEY + "-liberado") === owner.hash,
+      );
+    } catch {
+      this.unlocked = false;
+    }
+  }
+  private remember(value: string) {
+    try {
+      this.storage.setItem(LOCAL_KEY + "-liberado", value);
+    } catch {
+      // Sem espaço ou em modo privado: o acesso vale só enquanto a página estiver aberta.
+    }
+  }
   read(): LocalData {
     const raw = this.storage.getItem(LOCAL_KEY);
     if (!raw) return emptyLocalData();
@@ -477,15 +494,18 @@ export class LocalCommerce {
       false,
     );
     this.unlocked = true;
+    this.remember(this.read().owner!.hash);
   }
   async unlock(pin: string) {
     const owner = this.read().owner;
     if (!owner || (await hashPin(pin, owner.salt)) !== owner.hash)
       throw new Error("Senha da loja incorreta.");
     this.unlocked = true;
+    this.remember(owner.hash);
   }
   lock() {
     this.unlocked = false;
+    this.remember("");
   }
   isUnlocked() {
     return this.unlocked;

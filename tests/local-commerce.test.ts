@@ -134,6 +134,9 @@ test("Venda mista, devolução e fechamento mantêm o caixa correto", async () =
 test("Recarregar recupera o carrinho e exige senha da loja para alterações administrativas", async () => {
   const { repo, id, storage } = await fixture();
   await repo.setItems("pdv", [{ productId: id, qty: 0.5 }]);
+  // O aparelho segue liberado até alguém bloquear.
+  assert.equal(new LocalCommerce(storage).isUnlocked(), true);
+  repo.lock();
   const reopened = new LocalCommerce(storage);
   assert.equal(reopened.read().pdv[0].qty, 0.5);
   await assert.rejects(reopened.openCash(0), /Entre no acesso/);
