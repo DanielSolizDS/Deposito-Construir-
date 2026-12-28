@@ -37,6 +37,7 @@ const PdvPage = lazy(() => import('./pages/pdv/PdvPage.tsx').then(m => ({default
 
 const CalculatorsPage = lazy(() => import('./pages/storefront/CalculatorsPage.tsx').then(m => ({default:m.CalculatorsPage})));
 
+const PdvLogin = lazy(() => import('./pages/pdv/PdvLogin.tsx').then(m => ({default:m.PdvLogin})));
 const LocalCommercePage = lazy(() => import('./pages/local/LocalCommercePage.tsx').then(m => ({default:m.LocalCommercePage})));
 
 interface BootstrapData {
@@ -155,6 +156,10 @@ function RouterApp() {
         title: `Sobre Nós | ${companyName}`,
         desc: 'Conheça a história e estrutura do Depósito Construir.',
       },
+      '/pdv': {
+        title: `Caixa | ${companyName}`,
+        desc: 'Frente de caixa da loja.',
+      },
       '/admin/pdv': {
         title: `PDV Frente de Caixa | ${companyName}`,
         desc: 'Ponto de venda integrado ao estoque e financeiro.',
@@ -207,10 +212,11 @@ function RouterApp() {
   if (cleanPath === '/local') return <LocalCommercePage onNavigate={navigate} />;
 
   // Rotas do PDV
-  if (cleanPath === '/admin/pdv') {
+  const standalonePdv = cleanPath === '/pdv';
+  if (standalonePdv || cleanPath === '/admin/pdv') {
     if (authLoading) return <FullscreenLoader />;
     if (!user || user.role === 'cliente') {
-      return <AdminLoginPage onNavigate={navigate} />;
+      return standalonePdv ? <PdvLogin /> : <AdminLoginPage onNavigate={navigate} />;
     }
     if (user.role === 'estoquista' || user.role === 'entregador') {
       return (
@@ -230,7 +236,7 @@ function RouterApp() {
         </div>
       );
     }
-    return <PdvPage onNavigate={navigate} />;
+    return <PdvPage onNavigate={navigate} standalone={standalonePdv} />;
   }
 
   // Login do Painel

@@ -230,3 +230,26 @@
 @media print{.local-overlay{position:static;display:block;background:white}.local-dialog{box-shadow:none;max-height:none;overflow:visible}.local-header,.local-nav,.local-mode-note{display:none}}
 
 .local-workspace .local-brand small{color:#bdc8d1}.local-workspace .local-page-title p{color:#52616c}
+
+/* Vitrine: um destaque só, mais respiro e uma entrada curta. */
+.home-hub { padding-block:clamp(24px,4vh,48px); }
+.home-intro { gap:48px; margin-bottom:32px; }
+.home-brand-panel { height:auto; aspect-ratio:16/9; max-height:300px; width:100%; background:#2f3336; }
+.home-brand-panel img { object-fit:cover; }
+.home-brand-panel span { display:none; }
+.home-path { transition:transform .3s cubic-bezier(.22,1,.36,1), border-color .3s, box-shadow .3s; }
+.home-path-action svg { transition:transform .3s cubic-bezier(.22,1,.36,1); }
+.home-path:hover .home-path-action svg { transform:translate(3px,-3px); }
+@media (prefers-reduced-motion:no-preference) {
+  .home-copy h1, .home-copy>p, .home-brand-panel { animation:home-sobe .8s cubic-bezier(.22,1,.36,1) backwards; }
+  .home-copy>p:last-child, .home-brand-panel { animation-delay:.12s; }
+}
+@keyframes home-sobe { from { transform:translateY(20px); } }
+@media (max-width:639px) { .home-intro { gap:20px; } .home-brand-panel { max-height:200px; } }
+
+/* Padronização da inicial: um estilo de título, colunas iguais e cartões idênticos. */
+.home-intro { grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; margin-bottom:14px; }
+.home-copy { padding-right:32px; }
+.home-copy h1, .home-copy h1 span { font-family:Poppins,sans-serif; font-weight:700; letter-spacing:-1.2px; }
+.home-brand-panel { border-radius:14px; }
+@media (max-width:639px) { .home-intro { grid-template-columns:1fr; gap:14px; } .home-copy { padding-right:0; } }

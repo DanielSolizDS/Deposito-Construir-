@@ -10,3 +10,25 @@ body{background:#f4f6f8;font-size:14px}.wrap{max-width:1240px}.skip-link{positio
 @media(max-width:850px){.header-row{height:auto}.hero-grid{gap:23px;padding-top:26px;padding-bottom:26px}.hero-visual{max-height:270px}.nav-row>a{min-height:42px}.home-options{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.footer-row>small{padding-right:0;max-width:100%}footer{padding-bottom:76px!important}.card img{height:160px}.catalog-toolbar{align-items:flex-start}}
 @media(max-width:490px){.top-strip{font-size:10px}.header-row{gap:9px}.hero h1{font-size:42px}.hero-grid{gap:18px;padding-top:22px;padding-bottom:22px}.hero-visual{max-height:188px}.hero-desc{margin-bottom:17px;font-size:12px}.hero-actions .primary,.hero-actions .secondary{padding:11px 13px}.home-option{padding:10px;min-height:83px;gap:8px}.home-option small{font-size:10px}.option-icon{width:32px;height:32px;padding:6px}.card img{height:125px;padding:5px}.card-body{padding:11px}.card h3{font-size:13px;min-height:36px}.card .card-unit{font-size:9px}.quantity-row input{width:100%}.toolbar-controls{gap:7px}.calculator-intro{gap:7px;font-size:10px}.floating-wa{bottom:12px}.hero .eyebrow{font-size:9px;letter-spacing:.6px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
+
+/* Padronização da inicial: um estilo de título e cartões iguais, com o mesmo alinhamento. */
+.hero h1,.hero h1 span{font-family:Poppins,sans-serif;font-weight:700;letter-spacing:-1.2px;text-transform:none}
+.hero h1 .accent{font-weight:700}
+.home-options{align-items:stretch}
+.home-options .home-option{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;column-gap:14px;height:100%;min-height:96px}
+.benefits-grid>div,.home-options .home-option{text-align:left}
+
+/* Categorias na inicial */
+.home-cats{padding-top:18px;padding-bottom:48px}
+.home-cats-head{display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:8px;margin-bottom:16px}
+.home-cats-head h2{font-size:22px;margin:0}
+.home-cats-head a{font-size:13px;font-weight:600;color:#a94300}
+.home-cats-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+.home-cat{display:flex;flex-direction:column;padding:0;overflow:hidden;text-align:left;background:#fff;border:1px solid var(--line);border-radius:12px;cursor:pointer;font:inherit;transition:transform .3s cubic-bezier(.22,1,.36,1),box-shadow .3s}
+.home-cat:hover{transform:translateY(-3px);box-shadow:0 12px 26px #22262b1a}
+.home-cat img{width:100%;aspect-ratio:4/3;object-fit:cover;display:block}
+.home-cat span{padding:12px 14px;font-size:13px;font-weight:600}
+@media(max-width:850px){.home-cats-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.home-cats{padding-bottom:90px}}
+/* Celular: banner inteiro, sem corte */
+@media(max-width:640px){.hero-grid .hero-visual{max-height:none;aspect-ratio:auto;width:100%}.hero-grid .hero-visual img{height:auto;aspect-ratio:16/9;object-fit:cover}.hero-grid .banner-controls{position:static;justify-content:flex-end}.benefits-grid small{display:none}}
+@media(prefers-reduced-motion:reduce){.home-cat:hover{transform:none}}

@@ -52,6 +52,7 @@ function render(){
 const menu=$('#category-menu'),departments=$('#departments');
 groups.forEach(({name,image})=>{const b=node('button','',name);b.onclick=()=>{setFilter('all',name);$('.categories-menu').open=false;location.hash='materiais'};menu.append(b);
  const d=node('button','dept');const im=node('img');im.src=imageRoot+image;im.alt='';im.loading='lazy';d.append(im,node('span','',name));d.onclick=()=>{setFilter('all',name);location.hash='materiais'};departments.append(d)});
+groups.slice(0,8).forEach(({name,image})=>{const card=node('button','home-cat');card.type='button';const im=node('img');im.src=imageRoot+image;im.alt='';im.loading='lazy';card.append(im,node('span','',name));card.onclick=()=>{setFilter('all',name);location.hash='materiais'};$('#home-cats').append(card)});
 document.querySelectorAll('[data-filter]').forEach(b=>b.onclick=()=>setFilter(b.dataset.filter));document.querySelectorAll('[data-reset]').forEach(a=>a.addEventListener('click',()=>setFilter()));
 $('#search-form').addEventListener('submit',e=>{e.preventDefault();setFilter('all',$('#search').value.trim());location.hash='materiais'});
 $('#favorites').onclick=()=>{filter='all';query='';$('#search').value='';onlyFavorites=!onlyFavorites;page=1;document.querySelectorAll('[data-filter]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.filter==='all')));$('#favorites').setAttribute('aria-pressed',String(onlyFavorites));render();location.hash='materiais'};

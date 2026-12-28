@@ -176,7 +176,7 @@ export function ProductCard({
       onClick={() => onNavigate(`/produto/${product.id}`)}
       className="bg-[var(--cor-branco)] border border-[var(--cor-borda)] rounded-[8px] overflow-hidden flex flex-col hover:-translate-y-0.5 hover:shadow-md transicao-padrao cursor-pointer group"
     >
-      <div className="h-48 relative overflow-hidden">
+      <div className="h-40 relative overflow-hidden">
         <ProductArtwork categorySlug={product.category_slug} images={product.images} alt={product.name} className="w-full h-full" />
         {hasPromo && (
           <span className="absolute top-2.5 left-2.5 bg-[var(--cor-amarelo)] text-[var(--cor-texto)] text-[11px] font-bold px-2 py-0.5 rounded-[4px] tabular-nums">

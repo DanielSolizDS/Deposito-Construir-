@@ -30,6 +30,7 @@ import { downloadPrintPdf, triggerPrint, type PrintableDoc } from '../../utils/p
 import { formatCpfCnpjInput, formatPhoneInput } from '../../utils/validators.ts';
 import { ConstruirLogo } from '../../components/BrandMark.tsx';
 import { Modal } from '../../components/UI.tsx';
+import { onInstallPrompt, type InstallPrompt } from '../../utils/pdvInstall.ts';
 
 interface PdvCartLine {
   product: PdvProduct;
@@ -62,11 +63,43 @@ function playBeep(freq = 880, duration = 0.08, type: OscillatorType = 'sine'): v
   }
 }
 
-export function PdvPage({ onNavigate }: { onNavigate: (path: string) => void }) {
-  const { user } = useAuth();
+export function PdvPage({ onNavigate, standalone = false }: { onNavigate: (path: string) => void; standalone?: boolean }) {
+  const { user, logout } = useAuth();
   const [company,setCompany]=useState<Record<string,string>>({name:'Depósito Construir'});
   useEffect(()=>{apiFetch<{settings:{company?:Record<string,string>}}>('/api/public/bootstrap').then(r=>setCompany(r.settings.company||{name:'Depósito Construir'})).catch(()=>{});},[]);
   const searchInputRef = useRef<HTMLInputElement>(null);
+
+  // Instalação do caixa no computador
+  const [installPrompt, setInstallPrompt] = useState<InstallPrompt | null>(null);
+  const [installHelp, setInstallHelp] = useState(false);
+  useEffect(() => onInstallPrompt(setInstallPrompt), []);
+  const installed = window.matchMedia('(display-mode: standalone)').matches;
+  const [installPassword, setInstallPassword] = useState('');
+  const [installAllowed, setInstallAllowed] = useState(false);
+  const [installError, setInstallError] = useState('');
+  const openInstall = () => {
+    setInstallPassword('');
+    setInstallAllowed(false);
+    setInstallError('');
+    setInstallHelp(true);
+  };
+  const confirmInstallPassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setInstallError('');
+    try {
+      await apiFetch('/api/auth/login', { method: 'POST', body: JSON.stringify({ email: user?.email, password: installPassword }) });
+      setInstallAllowed(true);
+      setInstallPassword('');
+    } catch (err) {
+      setInstallError(err instanceof Error ? err.message : 'Senha incorreta.');
+    }
+  };
+  const installPdv = async () => {
+    if (!installPrompt) return;
+    await installPrompt.prompt();
+    setInstallPrompt(null);
+    setInstallHelp(false);
+  };
 
   // Estado do Caixa
   const [register, setRegister] = useState<{
@@ -244,6 +277,9 @@ export function PdvPage({ onNavigate }: { onNavigate: (path: string) => void }) 
     searchInputRef.current?.focus();
   }, []);
 
+  // Depois de cada venda a lista é recarregada para mostrar o estoque atual
+  const [receiptSaleId, setReceiptSaleId] = useState(0);
+
   // Busca em tempo real de produtos
   useEffect(() => {
     const timer = setTimeout(async () => {
@@ -255,7 +291,7 @@ export function PdvPage({ onNavigate }: { onNavigate: (path: string) => void }) 
       }
     }, 150);
     return () => clearTimeout(timer);
-  }, [searchTerm]);
+  }, [searchTerm, receiptSaleId]);
 
   // Busca de clientes
   useEffect(() => {
@@ -307,8 +343,15 @@ export function PdvPage({ onNavigate }: { onNavigate: (path: string) => void }) 
       const res = await apiFetch<{ items: PdvProduct[]; parsedQty: number | null }>(
         `/api/pdv/products/search?q=${encodeURIComponent(searchTerm.trim())}`
       );
-      if (res.items.length > 0) {
-        addProductToCart(res.items[0], res.parsedQty || 1);
+      const term = searchTerm.trim().replace(/^\d+(?:[.,]\d+)?\*/, '').trim().toLowerCase();
+      const exact = res.items.find((p) => p.barcode?.toLowerCase() === term || p.sku.toLowerCase() === term);
+      const match = exact || (res.items.length === 1 ? res.items[0] : null);
+      if (match) {
+        addProductToCart(match, res.parsedQty || 1);
+      } else if (res.items.length > 1) {
+        setSuggestions(res.items);
+        setPdvError(`${res.items.length} produtos combinam com "${term}". Toque no produto certo na lista.`);
+        playBeep(440, 0.12);
       } else {
         setPdvError(`Nenhum produto encontrado para "${searchTerm}".`);
         playBeep(220, 0.15, 'sawtooth');
@@ -361,10 +404,12 @@ export function PdvPage({ onNavigate }: { onNavigate: (path: string) => void }) 
         setDiscountModal(true);
       } else if (e.key === 'F5') {
         e.preventDefault();
-        openSavedList('espera');
+        if (cart.length > 0) submitSale('espera');
+        else openSavedList('espera');
       } else if (e.key === 'F6') {
         e.preventDefault();
-        openSavedList('orcamento');
+        if (cart.length > 0) submitSale('orcamento');
+        else openSavedList('orcamento');
       } else if (e.key === 'F7') {
         e.preventDefault();
         setCashMovModal(true);
@@ -399,7 +444,7 @@ export function PdvPage({ onNavigate }: { onNavigate: (path: string) => void }) 
     };
     window.addEventListener('keydown', handleKey);
     return () => window.removeEventListener('keydown', handleKey);
-  }, [cart, selectedIdx, register, totalCents]);
+  });
 
   const paidCents = payments.reduce((a, b) => a + b.amount_cents, 0);
   const remainingCents = Math.max(0, totalCents - paidCents);
@@ -502,6 +547,7 @@ export function PdvPage({ onNavigate }: { onNavigate: (path: string) => void }) 
       setPayModal(false);
       setMgrModalOpen(false);
       setReceiptSale(res.sale);
+      setReceiptSaleId(res.sale?.id || 0);
       loadRegister();
     } catch (err: any) {
       if (err?.payload?.managerAuthRequired) {
@@ -518,23 +564,31 @@ export function PdvPage({ onNavigate }: { onNavigate: (path: string) => void }) 
 
   const handleOpenRegister = async (e: React.FormEvent) => {
     e.preventDefault();
-    await apiFetch('/api/pdv/register/open', {
-      method: 'POST',
-      body: JSON.stringify({ initial_cents: Math.round((Number(initialReais.replace(',', '.')) || 0) * 100) }),
-    });
-    setOpenRegModal(false);
-    loadRegister();
+    try {
+      await apiFetch('/api/pdv/register/open', {
+        method: 'POST',
+        body: JSON.stringify({ initial_cents: Math.round((Number(initialReais.replace(',', '.')) || 0) * 100) }),
+      });
+      setOpenRegModal(false);
+      loadRegister();
+    } catch (err) {
+      setPdvError(err instanceof Error ? err.message : 'Não foi possível abrir o caixa.');
+    }
   };
 
   const handleCloseRegister = async (e: React.FormEvent) => {
     e.preventDefault();
-    const res = await apiFetch<{ register: any }>('/api/pdv/register/close', {
-      method: 'POST',
-      body: JSON.stringify({ counted_cents: Math.round((Number(countedReais.replace(',', '.')) || 0) * 100) }),
-    });
-    setCloseRegModal(false);
-    setClosedReport(res.register);
-    setRegister(null);
+    try {
+      const res = await apiFetch<{ register: any }>('/api/pdv/register/close', {
+        method: 'POST',
+        body: JSON.stringify({ counted_cents: Math.round((Number(countedReais.replace(',', '.')) || 0) * 100) }),
+      });
+      setCloseRegModal(false);
+      setClosedReport(res.register);
+      setRegister(null);
+    } catch (err) {
+      setPdvError(err instanceof Error ? err.message : 'Não foi possível fechar o caixa.');
+    }
   };
 
   const handleApplyDiscount = (e: React.FormEvent) => {
@@ -574,13 +628,13 @@ export function PdvPage({ onNavigate }: { onNavigate: (path: string) => void }) 
       {/* Topbar PDV */}
       <header className="min-h-16 py-2 bg-[var(--cor-grafite-escuro)] border-b border-white/10 px-3 sm:px-4 flex flex-wrap items-center justify-between gap-2 sm:gap-4 no-print">
         <div className="flex items-center gap-2 sm:gap-4">
-          <button
+          {!standalone && <button
             type="button"
             onClick={() => onNavigate('/admin')}
             className="h-10 px-2.5 sm:px-3 rounded-[8px] bg-white/10 hover:bg-white/15 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
           >
             <ArrowLeft className="w-4 h-4" /> <span className="hidden sm:inline">Painel</span>
-          </button>
+          </button>}
           <ConstruirLogo compact />
           <div className="hidden md:block text-xs text-[#D0D5D9]">
             Operador: <strong>{user?.name}</strong> ·{' '}
@@ -605,7 +659,7 @@ export function PdvPage({ onNavigate }: { onNavigate: (path: string) => void }) 
               <button
                 type="button"
                 onClick={() => {
-                  setCountedReais((register.expected_cents / 100).toFixed(2));
+                  setCountedReais('');
                   setCloseRegModal(true);
                 }}
                 className="h-10 px-2.5 sm:px-3 rounded-[8px] bg-[var(--cor-erro)]/80 hover:bg-[var(--cor-erro)] text-[11px] sm:text-xs font-semibold cursor-pointer"
@@ -632,6 +686,16 @@ export function PdvPage({ onNavigate }: { onNavigate: (path: string) => void }) 
           >
             <HelpCircle className="w-4 h-4" />
           </button>
+          {standalone && !installed && (
+            <button type="button" onClick={openInstall} className="h-10 px-3 rounded-[8px] bg-[var(--cor-primaria)] text-[#1c2024] text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer">
+              <Download className="w-4 h-4" /> Baixar caixa
+            </button>
+          )}
+          {standalone && (
+            <button type="button" onClick={() => logout()} className="h-10 px-3 rounded-[8px] bg-white/10 hover:bg-white/15 text-xs font-semibold cursor-pointer">
+              Sair
+            </button>
+          )}
         </div>
       </header>
 
@@ -660,7 +724,7 @@ export function PdvPage({ onNavigate }: { onNavigate: (path: string) => void }) 
       </div>
 
       {pdvError && (
-        <div className="mx-3 sm:mx-4 mt-3 p-3 rounded-[8px] bg-[var(--cor-erro)] text-white text-sm font-semibold flex items-center justify-between gap-2 no-print">
+        <div role="alert" className="fixed top-3 inset-x-3 sm:left-1/2 sm:right-auto sm:-translate-x-1/2 sm:w-[32rem] z-[100] shadow-lg p-3 rounded-[8px] bg-[var(--cor-erro)] text-white text-sm font-semibold flex items-center justify-between gap-2 no-print">
           <span>{pdvError}</span>
           <button type="button" onClick={() => setPdvError('')} className="underline text-xs cursor-pointer shrink-0">
             Fechar
@@ -836,6 +900,7 @@ export function PdvPage({ onNavigate }: { onNavigate: (path: string) => void }) 
                         step={line.product.allow_fraction ? '0.1' : '1'}
                         min={line.product.allow_fraction ? '0.1' : '1'}
                         value={line.qty}
+                        onFocus={(e) => e.target.select()}
                         onChange={(e) => {
                           const raw = Number(e.target.value);
                           const minQ = line.product.allow_fraction ? 0.1 : 1;
@@ -954,6 +1019,27 @@ export function PdvPage({ onNavigate }: { onNavigate: (path: string) => void }) 
         <span><strong>F11</strong> Tela Cheia</span>
         <span><strong>ESC</strong> Voltar</span>
       </footer>
+
+      <Modal open={installHelp} onClose={() => setInstallHelp(false)} title="Instalar o caixa neste computador">
+        {!installAllowed ? (
+          <form onSubmit={confirmInstallPassword} className="space-y-3 text-sm">
+            {installError && <p role="alert" className="font-medium text-[var(--cor-erro)]">{installError}</p>}
+            <label className="block text-xs font-semibold">Digite sua senha para baixar
+              <input type="password" required autoFocus autoComplete="current-password" value={installPassword} onChange={(e) => setInstallPassword(e.target.value)} className="w-full h-11 px-3 rounded-[8px] border border-[var(--cor-borda)] bg-white text-[var(--cor-texto)] text-base" />
+            </label>
+            <button type="submit" className="w-full h-11 rounded-[8px] bg-[var(--cor-primaria)] text-[#1c2024] font-bold cursor-pointer">Liberar download</button>
+          </form>
+        ) : (
+          <div className="space-y-3 text-sm">
+            {installPrompt ? (
+              <button type="button" onClick={installPdv} className="w-full h-11 rounded-[8px] bg-[var(--cor-sucesso)] text-white font-bold cursor-pointer">Instalar agora</button>
+            ) : (
+              <p>Abra este endereço no Google Chrome ou no Microsoft Edge. No menu do navegador, escolha a opção de instalar este site como aplicativo.</p>
+            )}
+            <p>O caixa instalado continua usando o mesmo estoque do site e precisa de conexão com o servidor da loja.</p>
+          </div>
+        )}
+      </Modal>
 
       {/* Modal Abertura de Caixa */}
       <Modal open={openRegModal} onClose={() => setOpenRegModal(false)} title="Abertura de Caixa — PDV">
@@ -1165,8 +1251,16 @@ export function PdvPage({ onNavigate }: { onNavigate: (path: string) => void }) 
 
           <div className="flex flex-col sm:flex-row gap-2">
             <input
+              autoFocus
+              onFocus={(e) => e.target.select()}
               value={payValReais}
               onChange={(e) => setPayValReais(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key !== 'Enter') return;
+                e.preventDefault();
+                if (!submitting && projectedRemainingCents === 0 && !invalidElectronicOverpay) submitSale('concluida');
+                else addPaymentEntry();
+              }}
               placeholder="Valor recebido / a adicionar (R$)"
               className="w-full sm:flex-1 min-w-0 h-11 px-3 rounded-[8px] border border-[var(--cor-borda)] bg-white text-[var(--cor-texto)] text-base font-bold tabular-nums"
             />
@@ -1391,18 +1485,22 @@ export function PdvPage({ onNavigate }: { onNavigate: (path: string) => void }) 
         <form
           onSubmit={async (e) => {
             e.preventDefault();
-            await apiFetch('/api/pdv/register/movement', {
-              method: 'POST',
-              body: JSON.stringify({
-                type: cashMovType,
-                amount_cents: Math.round((Number(cashMovVal.replace(',', '.')) || 0) * 100),
-                reason: cashMovReason,
-              }),
-            });
-            setCashMovModal(false);
-            setCashMovVal('');
-            setCashMovReason('');
-            loadRegister();
+            try {
+              await apiFetch('/api/pdv/register/movement', {
+                method: 'POST',
+                body: JSON.stringify({
+                  type: cashMovType,
+                  amount_cents: Math.round((Number(cashMovVal.replace(',', '.')) || 0) * 100),
+                  reason: cashMovReason,
+                }),
+              });
+              setCashMovModal(false);
+              setCashMovVal('');
+              setCashMovReason('');
+              loadRegister();
+            } catch (err) {
+              setPdvError(err instanceof Error ? err.message : 'Não foi possível registrar o movimento.');
+            }
           }}
           className="space-y-3 text-xs text-[var(--cor-texto)]"
         >

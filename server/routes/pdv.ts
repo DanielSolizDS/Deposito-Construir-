@@ -189,7 +189,7 @@ pdvRouter.get('/products/search', (req, res) => {
       .prepare(
         `SELECT p.*, c.name as category_name, b.name as brand_name
          FROM products p JOIN categories c ON c.id = p.category_id JOIN brands b ON b.id = p.brand_id
-         WHERE p.active = 1 AND p.sell_pdv = 1 ORDER BY p.sales_count DESC LIMIT 24`
+         WHERE p.active = 1 AND p.sell_pdv = 1 ORDER BY p.sales_count DESC LIMIT 1000`
       )
       .all() as Array<Record<string, unknown>>;
     res.json({ items: top.map(mapPdvProduct), parsedQty: null });

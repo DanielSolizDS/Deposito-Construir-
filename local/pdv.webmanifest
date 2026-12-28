@@ -1,0 +1,15 @@
+{
+  "id": "/pdv",
+  "name": "Depósito Construir — Caixa",
+  "short_name": "Caixa Construir",
+  "lang": "pt-BR",
+  "start_url": "/pdv",
+  "scope": "/pdv",
+  "display": "standalone",
+  "background_color": "#23272A",
+  "theme_color": "#23272A",
+  "icons": [
+    { "src": "/pdv-icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/pdv-icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}
