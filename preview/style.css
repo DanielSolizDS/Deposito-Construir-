@@ -54,3 +54,10 @@ body{background:#f4f6f8;font-size:14px}.wrap{max-width:1240px}.skip-link{positio
 .floating-wa svg{width:26px;height:26px}
 .home-products .card .muted{display:none}
 }
+
+/* Demonstração de pagamento */
+.demo-warning{background:#fff6da;border:1px solid #f0d58a;color:#6b4b00;border-radius:8px;padding:11px 13px;font-size:12px;font-weight:600}
+.demo-pay ul{padding-left:18px;font-size:13px}.demo-total{font-weight:700;font-size:17px}
+.demo-pay fieldset{border:1px solid var(--line);border-radius:10px;padding:10px 14px;margin:0}
+.demo-pay label{display:flex;align-items:center;gap:10px;min-height:38px;cursor:pointer}
+dialog .demo-pay .secondary{color:var(--ink);background:#eef1f3;border:1px solid var(--line)}
