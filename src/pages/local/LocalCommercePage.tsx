@@ -238,6 +238,11 @@ export function LocalCommercePage({
   };
   const [catalogPage, setCatalogPage] = useState(1);
   useEffect(() => setCatalogPage(1), [query, category]);
+  // Quem abre o caixa pelo site já encontra o mesmo catálogo de demonstração da loja.
+  useEffect(() => {
+    if (openPdv && !locked && !readError && !data.products.length)
+      run(() => repository.loadDemoCatalog(demoProducts));
+  }, [locked]);
   // Frente de caixa: relógio, prévia do troco e atalhos de teclado.
   const [now, setNow] = useState(() => new Date());
   const [typed, setTyped] = useState<string | null>(null);
@@ -917,6 +922,13 @@ export function LocalCommercePage({
                       disabled={busy || Boolean(selectedOrder)}
                       onClick={() => add("pdv", p)}
                     >
+                      {standalone && demoDetails.get(p.id) && (
+                        <img
+                          src={`../src/assets/images/${demoDetails.get(p.id)!.image}`}
+                          alt=""
+                          loading="lazy"
+                        />
+                      )}
                       <span>
                         {p.name}
                         <small>
