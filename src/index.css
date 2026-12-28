@@ -253,3 +253,49 @@
 .home-copy h1, .home-copy h1 span { font-family:Poppins,sans-serif; font-weight:700; letter-spacing:-1.2px; }
 .home-brand-panel { border-radius:14px; }
 @media (max-width:639px) { .home-intro { grid-template-columns:1fr; gap:14px; } .home-copy { padding-right:0; } }
+
+/* Frente de caixa do navegador: tela de PDV em três colunas */
+.local-main.is-pos{max-width:none;padding:14px 16px 24px}
+.local-main.is-pos .local-mode-note{display:none}
+.pos-bar{display:flex;flex-wrap:wrap;align-items:center;gap:14px;background:#1c2329;color:#fff;border-radius:12px;padding:10px 16px;margin-bottom:12px}
+.pos-badge{font-size:11px;font-weight:800;letter-spacing:.6px;border-radius:20px;padding:6px 12px;background:#b3261e}
+.pos-badge.open{background:#1c7c43}
+.pos-title{flex:1;min-width:200px}.pos-title h1{font-size:18px;margin:0;font-weight:750}.pos-title span{font-size:12px;color:#c3ced6}
+.pos-bar time{font-variant-numeric:tabular-nums;font-size:13px;color:#c3ced6}
+.pos-grid{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1.3fr) minmax(290px,.9fr);gap:12px;align-items:stretch}
+.pos-panel{background:#fff;border:1px solid #d8e0e6;border-radius:12px;padding:14px;min-width:0;display:flex;flex-direction:column;gap:10px}
+.pos-catalog input#pos-search{font-size:16px;min-height:48px;border-width:2px}
+.pos-categories{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;flex:none}
+.local-workspace .pos-categories button{white-space:nowrap;min-height:34px;padding:5px 12px;font-size:12px;border-radius:20px}
+.local-workspace .pos-categories button[aria-pressed=true]{background:#1c2329;color:#fff;border-color:#1c2329}
+.local-product-list.pos-tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;max-height:max(360px,calc(100vh - 340px));overflow:auto;align-content:start}
+.local-workspace .pos-tiles button{flex-direction:column;align-items:flex-start;justify-content:space-between;gap:8px;text-align:left;min-height:104px;padding:10px}
+.pos-tiles button span{font-size:12px;line-height:1.35}.pos-tiles button small{display:block;color:#5d6b76;font-weight:400;margin-top:4px}
+.pos-tiles button strong{font-size:15px;color:#9c3f00}
+.pos-ticket-head{display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #1c2329;padding-bottom:8px}
+.pos-ticket-head h2{font-size:15px;margin:0;font-weight:750}.pos-ticket-head span{font-size:12px;color:#5d6b76}
+.pos-lines{overflow:auto;max-height:max(320px,calc(100vh - 320px))}
+.pos-lines>div{display:grid;grid-template-columns:auto minmax(0,1fr) 72px auto auto;align-items:center;gap:10px;padding:9px 2px;border-bottom:1px dashed #d8e0e6}
+.pos-lines>div:nth-child(even){background:#f7f9fa}
+.pos-lines b{color:#5d6b76;font-size:11px}.pos-lines strong{display:block;font-size:13px}.pos-lines small{color:#5d6b76;font-size:11px}
+.pos-lines em{font-style:normal;font-weight:750;font-variant-numeric:tabular-nums;white-space:nowrap}
+.pos-lines input{margin:0;padding:6px;text-align:center}
+.local-workspace .pos-lines button{min-height:34px;padding:6px 9px}
+.pos-empty{display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center;color:#5d6b76;padding:28px 10px;margin:0}
+.pos-pay form{display:flex;flex-direction:column;gap:10px}.pos-pay form>label{margin:0}.pos-pay .muted{font-size:11px;margin:0;color:#5d6b76}
+.local-total.pos-total{flex-direction:column;align-items:flex-end;gap:2px;margin:0}
+.local-total.pos-total strong{font-size:clamp(32px,3.2vw,46px);color:#7ee2a0}
+.pos-methods{display:grid;grid-template-columns:1fr 1fr;gap:6px;border:0;padding:0;margin:0}
+.pos-methods legend{font-size:12px;font-weight:600;margin-bottom:6px}
+.pos-methods label{position:relative;margin:0;cursor:pointer}
+.pos-methods input{position:absolute;inset:0;opacity:0;width:100%;height:100%;margin:0;cursor:pointer}
+.pos-methods span{display:flex;align-items:center;justify-content:center;text-align:center;min-height:46px;border:2px solid #d4dce3;border-radius:9px;padding:4px 8px;font-size:12px;font-weight:650}
+.pos-methods input:checked+span{border-color:#b64a00;background:#fff0e4;color:#7d3300}
+.pos-methods input:focus-visible+span{outline:3px solid #a94300;outline-offset:2px}
+.pos-change{display:flex;justify-content:space-between;align-items:center;background:#f1f4f6;border-radius:9px;padding:10px 14px}
+.pos-change strong{font-size:22px;font-variant-numeric:tabular-nums}
+.local-workspace button.pos-finish{min-height:56px;font-size:15px;margin:0}
+.pos kbd{font:700 10px ui-monospace,monospace;border:1px solid currentColor;border-radius:4px;padding:1px 5px}
+.pos-keys{font-size:12px;color:#5d6b76;margin:10px 0 0;text-align:center}
+@media(max-width:1100px){.pos-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.pos-pay{grid-column:1/-1}}
+@media(max-width:767px){.local-main.is-pos{padding:10px 10px 24px}.pos-grid{grid-template-columns:minmax(0,1fr)}.local-product-list.pos-tiles{grid-template-columns:repeat(2,minmax(0,1fr));max-height:300px}.pos-lines>div{grid-template-columns:auto minmax(0,1fr) 64px auto;row-gap:4px}.pos-lines em{grid-column:2/4}.pos-keys,.pos-bar time,.pos kbd{display:none}}

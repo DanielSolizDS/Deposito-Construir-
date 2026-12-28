@@ -80,7 +80,7 @@ test("Loja, carrinho recuperado, pedido, PDV, troco e estoque usam os mesmos dad
   await openCash(page);
   await page.getByRole("button", { name: "Pedidos", exact: true }).click();
   await page.getByRole("button", { name: "Receber no caixa" }).click();
-  await page.getByLabel("Pagamento", { exact: true }).selectOption("pix");
+  await page.getByRole("radio", { name: "PIX já recebido" }).check();
   await page.getByLabel("Valor recebido (R$)").fill("50");
   await page
     .getByRole("button", { name: "Dividir pagamento / adicionar parcela" })

@@ -238,6 +238,39 @@ export function LocalCommercePage({
   };
   const [catalogPage, setCatalogPage] = useState(1);
   useEffect(() => setCatalogPage(1), [query, category]);
+  // Frente de caixa: relógio, prévia do troco e atalhos de teclado.
+  const [now, setNow] = useState(() => new Date());
+  const [typed, setTyped] = useState<string | null>(null);
+  const [method, setMethod] = useState<LocalPayment["method"]>("dinheiro");
+  useEffect(() => {
+    const timer = setInterval(() => setNow(new Date()), 15000);
+    return () => clearInterval(timer);
+  }, []);
+  useEffect(
+    () => setTyped(null),
+    [data.pdv, data.pdvPayments, data.pdvDiscountCents, data.pdvOrderId],
+  );
+  useEffect(() => {
+    if (view !== "pdv") return;
+    const shortcut = (event: KeyboardEvent) => {
+      const target = {
+        F2: "#pos-search",
+        F4: "#pos-discount",
+        F8: "#pos-received",
+        F9: "#pos-finish",
+      }[event.key];
+      if (!target || document.querySelector(".local-overlay")) return;
+      event.preventDefault();
+      const el = document.querySelector<HTMLElement>(target);
+      if (event.key === "F9") el?.click();
+      else {
+        el?.focus();
+        (el as HTMLInputElement | null)?.select();
+      }
+    };
+    window.addEventListener("keydown", shortcut);
+    return () => window.removeEventListener("keydown", shortcut);
+  }, [view]);
   const filteredProducts = data.products.filter(
     (p) =>
       p.active &&
@@ -539,7 +572,7 @@ export function LocalCommercePage({
           </button>
         ))}
       </nav>
-      <main className="local-main">
+      <main className={view === "pdv" ? "local-main is-pos" : "local-main"}>
         <div className="local-mode-note">
           Produtos, pedidos e caixa são compartilhados entre as abas deste
           navegador. Para compras de outros dispositivos e pagamento online,{" "}
@@ -755,11 +788,43 @@ export function LocalCommercePage({
             </div>
           </>
         )}
-        {view === "pdv" && (
-          <>
-            <div className="local-page-title">
-              <div>
-                <p>VENDA NO BALCÃO</p>
+        {view === "pdv" && (() => {
+          const paid = payLines.reduce((n, p) => n + p.amountCents, 0);
+          const total = selectedOrder
+            ? activeTotal
+            : Math.max(0, activeTotal - data.pdvDiscountCents);
+          const due = Math.max(0, total - paid);
+          const receivedText = typed ?? (due / 100).toFixed(2);
+          let change = 0;
+          try {
+            if (method === "dinheiro")
+              change = Math.max(0, real(receivedText) - due);
+          } catch {
+            change = 0;
+          }
+          const categories = [
+            ...new Set(
+              data.products
+                .filter((p) => p.active && p.category)
+                .map((p) => p.category),
+            ),
+          ];
+          const found = data.products.filter(
+            (p) =>
+              p.active &&
+              (!category || p.category === category) &&
+              [p.name, p.sku, p.barcode]
+                .join(" ")
+                .toLowerCase()
+                .includes(query.toLowerCase()),
+          );
+          return (
+          <div className="pos">
+            <div className="pos-bar">
+              <span className={cash ? "pos-badge open" : "pos-badge"}>
+                {cash ? "CAIXA ABERTO" : "CAIXA FECHADO"}
+              </span>
+              <div className="pos-title">
                 <h1>Caixa (PDV)</h1>
                 <span>
                   {cash
@@ -767,6 +832,7 @@ export function LocalCommercePage({
                     : "Caixa fechado. Abra para receber uma venda."}
                 </span>
               </div>
+              <time>{formatDateTimeBR(now.toISOString())}</time>
               <div className="local-inline">
                 {cash ? (
                   <>
@@ -787,25 +853,26 @@ export function LocalCommercePage({
                 )}
               </div>
             </div>
-            <div className="local-pos-grid">
-              <section className="local-card">
-                <h2>1. Adicionar produtos</h2>
+            <div className="pos-grid">
+              <section className="pos-panel pos-catalog" aria-label="Produtos">
                 <label>
                   Código de barras, nome ou SKU
                   <input
+                    id="pos-search"
                     autoFocus
                     value={query}
                     onChange={(e) => setQuery(e.target.value)}
                     placeholder="Digite ou use o leitor"
                     onKeyDown={(e) => {
                       if (e.key === "Enter") {
-                        const match = data.products.find(
-                          (p) =>
-                            p.active &&
-                            (p.barcode === query ||
-                              p.sku.toLowerCase() === query.toLowerCase()),
-                        );
-                        if (match) {
+                        const match =
+                          data.products.find(
+                            (p) =>
+                              p.active &&
+                              (p.barcode === query ||
+                                p.sku.toLowerCase() === query.toLowerCase()),
+                          ) ?? (query && found.length === 1 ? found[0] : null);
+                        if (match && !selectedOrder) {
                           add("pdv", match);
                           setQuery("");
                         }
@@ -813,37 +880,62 @@ export function LocalCommercePage({
                     }}
                   />
                 </label>
-                <div className="local-product-list">
-                  {data.products
-                    .filter(
-                      (p) =>
-                        p.active &&
-                        [p.name, p.sku, p.barcode]
-                          .join(" ")
-                          .toLowerCase()
-                          .includes(query.toLowerCase()),
-                    )
-                    .slice(0, 30)
-                    .map((p) => (
+                {categories.length > 1 && (
+                  <div className="pos-categories">
+                    {["", ...categories].map((c) => (
                       <button
-                        key={p.id}
-                        disabled={busy || Boolean(selectedOrder)}
-                        onClick={() => add("pdv", p)}
+                        key={c}
+                        aria-pressed={category === c}
+                        onClick={() => setCategory(c)}
                       >
-                        <span>
-                          {p.name}
-                          <small>
-                            {p.sku} · {formatQtyBR(available(data, p))} {p.unit}
-                          </small>
-                        </span>
-                        <strong>{formatBRL(p.priceCents)}</strong>
-                        <Plus size={17} />
+                        {c || "Todos"}
                       </button>
                     ))}
+                  </div>
+                )}
+                {!data.products.length && (
+                  <div className="pos-empty">
+                    <p>Nenhum produto cadastrado ainda.</p>
+                    <button
+                      className="primary"
+                      disabled={busy}
+                      onClick={() =>
+                        run(
+                          () => repository.loadDemoCatalog(demoProducts),
+                          "Catálogo de demonstração disponível neste navegador.",
+                        )
+                      }
+                    >
+                      Carregar produtos de demonstração
+                    </button>
+                  </div>
+                )}
+                <div className="local-product-list pos-tiles">
+                  {found.slice(0, 60).map((p) => (
+                    <button
+                      key={p.id}
+                      disabled={busy || Boolean(selectedOrder)}
+                      onClick={() => add("pdv", p)}
+                    >
+                      <span>
+                        {p.name}
+                        <small>
+                          {p.sku} · {formatQtyBR(available(data, p))} {p.unit}
+                        </small>
+                      </span>
+                      <strong>{formatBRL(p.priceCents)}</strong>
+                    </button>
+                  ))}
                 </div>
               </section>
-              <section className="local-card">
-                <h2>2. Conferir e receber</h2>
+              <section className="pos-panel pos-ticket" aria-label="Itens da venda">
+                <div className="pos-ticket-head">
+                  <h2>Itens da venda</h2>
+                  <span>
+                    {activeItems.length}{" "}
+                    {activeItems.length === 1 ? "item" : "itens"}
+                  </span>
+                </div>
                 {selectedOrder && (
                   <p className="local-notice">
                     Recebendo {selectedOrder.number} ·{" "}
@@ -855,47 +947,40 @@ export function LocalCommercePage({
                     </button>
                   </p>
                 )}
-                <div className="local-sale-lines">
-                  {activeItems.map((i) => {
+                {!activeItems.length && (
+                  <p className="pos-empty">
+                    Passe o leitor ou toque em um produto para começar.
+                  </p>
+                )}
+                <div className="pos-lines">
+                  {activeItems.map((i, index) => {
                     const p = data.products.find((p) => p.id === i.productId)!;
+                    const unit =
+                      "priceCents" in i ? Number(i.priceCents) : p.priceCents;
                     return (
                       <div key={i.productId}>
+                        <b>{String(index + 1).padStart(2, "0")}</b>
                         <span>
                           <strong>{p.name}</strong>
                           <small>
-                            {formatBRL(
-                              "priceCents" in i
-                                ? Number(i.priceCents)
-                                : p.priceCents,
-                            )}{" "}
-                            / {p.unit}
+                            {formatBRL(unit)} / {p.unit}
                           </small>
                         </span>
-                        <label>
-                          Quantidade
-                          <input
-                            aria-label={`Quantidade no PDV de ${p.name}`}
-                            type="number"
-                            step={p.fraction ? "0.01" : "1"}
-                            min={
-                              p.fraction
-                                ? p.unit === "m³"
-                                  ? "0.5"
-                                  : "0.1"
-                                : "1"
-                            }
-                            value={i.qty}
-                            disabled={Boolean(selectedOrder)}
-                            onChange={(e) => {
-                              if (Number(e.target.value) > 0)
-                                updateItems(
-                                  "pdv",
-                                  p.id,
-                                  Number(e.target.value),
-                                );
-                            }}
-                          />
-                        </label>
+                        <input
+                          aria-label={`Quantidade no PDV de ${p.name}`}
+                          type="number"
+                          step={p.fraction ? "0.01" : "1"}
+                          min={
+                            p.fraction ? (p.unit === "m³" ? "0.5" : "0.1") : "1"
+                          }
+                          value={i.qty}
+                          disabled={Boolean(selectedOrder)}
+                          onChange={(e) => {
+                            if (Number(e.target.value) > 0)
+                              updateItems("pdv", p.id, Number(e.target.value));
+                          }}
+                        />
+                        <em>{formatBRL(lineTotalCents(unit, i.qty))}</em>
                         {!selectedOrder && (
                           <button
                             aria-label={`Remover ${p.name} do PDV`}
@@ -908,6 +993,8 @@ export function LocalCommercePage({
                     );
                   })}
                 </div>
+              </section>
+              <section className="pos-panel pos-pay" aria-label="Pagamento da venda">
                 <form
                   onSubmit={(e) => {
                     e.preventDefault();
@@ -938,19 +1025,14 @@ export function LocalCommercePage({
                     }, "Venda salva. Estoque e caixa atualizados.");
                   }}
                 >
-                  <div className="local-total">
+                  <div className="local-total pos-total">
                     <span>Total dos produtos</span>
-                    <strong>
-                      {formatBRL(
-                        selectedOrder
-                          ? activeTotal
-                          : Math.max(0, activeTotal - data.pdvDiscountCents),
-                      )}
-                    </strong>
+                    <strong>{formatBRL(total)}</strong>
                   </div>
                   <label>
                     Desconto (R$)
                     <input
+                      id="pos-discount"
                       name="discount"
                       inputMode="decimal"
                       key={selectedOrder?.id || "draft"}
@@ -962,38 +1044,42 @@ export function LocalCommercePage({
                       disabled={Boolean(selectedOrder)}
                     />
                   </label>
-                  <div className="local-two-cols">
-                    <label>
-                      Pagamento
-                      <select aria-label="Pagamento" name="method">
-                        <option value="dinheiro">Dinheiro</option>
-                        <option value="pix">PIX já recebido</option>
-                        <option value="debito">Débito já recebido</option>
-                        <option value="credito">Crédito já recebido</option>
-                      </select>
-                    </label>
-                    <label>
-                      Valor recebido (R$)
-                      <input
-                        name="received"
-                        inputMode="decimal"
-                        key={
-                          activeTotal +
-                          "-" +
-                          payLines.length +
-                          "-" +
-                          data.pdvDiscountCents
-                        }
-                        defaultValue={(
-                          Math.max(
-                            0,
-                            activeTotal -
-                              (selectedOrder ? 0 : data.pdvDiscountCents) -
-                              payLines.reduce((n, p) => n + p.amountCents, 0),
-                          ) / 100
-                        ).toFixed(2)}
-                      />
-                    </label>
+                  <fieldset className="pos-methods">
+                    <legend>Forma de pagamento</legend>
+                    {(
+                      [
+                        ["dinheiro", "Dinheiro"],
+                        ["pix", "PIX já recebido"],
+                        ["debito", "Débito já recebido"],
+                        ["credito", "Crédito já recebido"],
+                      ] as const
+                    ).map(([value, label]) => (
+                      <label key={value}>
+                        <input
+                          type="radio"
+                          name="method"
+                          value={value}
+                          checked={method === value}
+                          onChange={() => setMethod(value)}
+                        />
+                        <span>{label}</span>
+                      </label>
+                    ))}
+                  </fieldset>
+                  <label>
+                    Valor recebido (R$)
+                    <input
+                      id="pos-received"
+                      name="received"
+                      inputMode="decimal"
+                      value={receivedText}
+                      onChange={(e) => setTyped(e.target.value)}
+                      onFocus={(e) => e.target.select()}
+                    />
+                  </label>
+                  <div className="pos-change">
+                    <span>Troco</span>
+                    <strong>{formatBRL(change)}</strong>
                   </div>
                   <button
                     type="button"
@@ -1040,16 +1126,23 @@ export function LocalCommercePage({
                     maquininha. Este caixa não gera cobranças nem notas fiscais.
                   </p>
                   <button
-                    className="primary local-full"
+                    id="pos-finish"
+                    className="primary local-full pos-finish"
                     disabled={busy || !cash || !activeItems.length}
                   >
                     Concluir venda e calcular troco
+                    <kbd aria-hidden="true">F9</kbd>
                   </button>
                 </form>
               </section>
             </div>
-          </>
-        )}
+            <p className="pos-keys" aria-hidden="true">
+              <kbd>F2</kbd> Buscar produto <kbd>F4</kbd> Desconto <kbd>F8</kbd>{" "}
+              Valor recebido <kbd>F9</kbd> Finalizar venda
+            </p>
+          </div>
+          );
+        })()}
         {view === "pedidos" && (
           <>
             <div className="local-page-title">
