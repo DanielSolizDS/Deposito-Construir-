@@ -136,3 +136,12 @@ body:not([data-route=inicio]) footer{padding-bottom:84px!important}
 .film-facade{display:block;width:100%;height:auto;border-radius:16px;border:1px solid #ffb16c55;box-shadow:0 18px 40px #0007}
 @media(max-width:850px){.film-grid{grid-template-columns:minmax(0,1fr);gap:0;padding-top:18px}.film-facade{order:-1}.film-grid .film-copy{padding-top:22px}}
 .quote-thumb{width:44px;height:44px;object-fit:cover;border-radius:8px;flex:none}
+
+/* Caminhão de entrega passando na tela inicial */
+.truck-road{position:relative;overflow:hidden;height:92px;background:linear-gradient(#23272a 0 76px,#565e63 76px 92px)}
+.truck-road::after{content:"";position:absolute;left:0;right:0;bottom:7px;height:2px;background:repeating-linear-gradient(90deg,#ffc107 0 22px,transparent 22px 40px)}
+.truck{position:absolute;bottom:7px;left:0;width:180px;height:auto;z-index:1;animation:truck-drive 11s linear infinite}
+.truck .wheel{animation:truck-wheel .7s linear infinite}
+@keyframes truck-drive{from{transform:translateX(-190px)}to{transform:translateX(100vw)}}
+@keyframes truck-wheel{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.truck{animation:none;left:calc(50% - 90px)}.truck .wheel{animation:none}}
