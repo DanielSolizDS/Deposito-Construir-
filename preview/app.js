@@ -8,12 +8,32 @@ for (const product of products) {
   const {name,section,image,calculator} = groups[product.department];
   items.set(product.sku, [product.name, product.unit, section, image, calculator, product, name]);
 }
+// Neste aparelho, a vitrine segue o que foi cadastrado em "Produtos e estoque" do caixa.
+try {
+  const stored = JSON.parse(localStorage.getItem('construir-commerce-v1') || 'null');
+  for (const p of stored?.products ?? []) {
+    if (!p.active) { items.delete(p.sku); continue; }
+    const base = items.get(p.sku);
+    const group = groups.find(g => g.name === p.category);
+    const photo = String(p.image ?? '').startsWith('data:image/') ? p.image : null;
+    const image = photo || base?.[3] || group?.image || 'hero_brand_showcase_1795455254099.jpg';
+    items.set(p.sku, [p.name, p.unit, group?.section || base?.[2], image, group?.calculator ?? base?.[4],
+      { sku: p.sku, priceCents: p.priceCents, description: base?.[5]?.description ?? '', soldOut: p.stock <= 0 },
+      p.category]);
+  }
+} catch {
+  // Sem cadastro legível neste aparelho: mostra o catálogo de demonstração.
+}
+// Voltando do caixa, recarrega para mostrar o cadastro atual.
+window.addEventListener('pageshow', event => { if (event.persisted) location.reload(); });
+window.addEventListener('storage', event => { if (event.key === 'construir-commerce-v1') location.reload(); });
 const brl = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
 const fractionalUnits = new Set(['m³', 'm²', 'm']);
 
 
 const $=s=>document.querySelector(s);
 const imageRoot='../src/assets/images/';
+const src=image=>image.startsWith('data:')?image:imageRoot+image;
 const wa='https://wa.me/5511912848698';
 let filter='all', query='', onlyFavorites=false, page=1, sort='default'; const pageSize=8;
 function loadState(key,fallback){try{return JSON.parse(localStorage.getItem('construir-v4-'+key)||'null')??fallback}catch{return fallback}}
@@ -28,7 +48,7 @@ const norm=s=>String(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerC
 const node=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e};
 function setFilter(next='all',search=''){filter=next;query=search;onlyFavorites=false;page=1;$('#favorites').setAttribute('aria-pressed','false');$('#search').value=search;document.querySelectorAll('[data-filter]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.filter===filter)));render();}
 function productCard({item:[name,unit,cat,image,calc,product],i}){
-  const card=node('article','card');const img=node('img');img.src=imageRoot+image;img.alt='';img.loading='lazy';
+  const card=node('article','card');const img=node('img');img.src=src(image);img.alt='';img.loading='lazy';
   const f=node('button','fav',fav.has(i)?'♥':'♡');f.type='button';f.setAttribute('aria-label','Favoritar '+name);f.setAttribute('aria-pressed',String(fav.has(i)));f.onclick=()=>{fav.has(i)?fav.delete(i):fav.add(i);saveState();render();};
   const body=node('div','card-body');body.append(node('span','card-unit',product ? product.sku + ' · ' + unit : unit),node('h3','',name));
   if(product) {
@@ -39,7 +59,7 @@ function productCard({item:[name,unit,cat,image,calc,product],i}){
   const row=node('div','quantity-row');const q=node('input');q.type='number';const fractional = !product || fractionalUnits.has(unit);
   q.min = product && unit === 'm³' ? '0.5' : fractional ? '0.1' : '1';
   q.step = fractional ? '0.1' : '1';q.value='1';q.setAttribute('aria-label','Quantidade de '+name);
-  const add=node('button','primary','Adicionar');add.onclick=()=>{const n=Number(q.value);if(!q.checkValidity()||!Number.isFinite(n)||n<=0){q.reportValidity();return}const current=cart.get(i)||0;cart.set(i,Math.round((current+n)*100)/100);saveState();notify('Adicionado à lista de orçamento');};row.append(q,add);body.append(row);card.append(img,f,body);return card;
+  const add=node('button','primary','Adicionar');add.onclick=()=>{const n=Number(q.value);if(!q.checkValidity()||!Number.isFinite(n)||n<=0){q.reportValidity();return}const current=cart.get(i)||0;cart.set(i,Math.round((current+n)*100)/100);saveState();notify('Adicionado à lista de orçamento');};if(product?.soldOut){add.disabled=true;q.disabled=true;add.textContent='Sem estoque'}row.append(q,add);body.append(row);card.append(img,f,body);return card;
 }
 function render(){
  const host=$('#cards');host.replaceChildren();let count=0; const visible=Array.from(items, ([i,item]) => ({item,i})).filter(({item:[name,unit,cat,,,product,group],i}) =>
@@ -77,7 +97,7 @@ function showCheckout(total){const body=$('#modal-content');body.replaceChildren
   body.append(form);
 }
 function showDialog(type){const modal=$('#modal'),body=$('#modal-content');body.replaceChildren();$('#modal-title').textContent={cart:'Carrinho de orçamento',account:'Minha conta',admin:'Painel / PDV'}[type];
- if(type==='cart'){if(!cart.size)body.append(node('p','','Sua lista de orçamento está vazia. Adicione materiais no catálogo.'));else{const lines=[];for(const [i,q] of cart){const [name,unit]=items.get(i);const qty=new Intl.NumberFormat('pt-BR',{maximumFractionDigits:2}).format(q);const line=node('div','quote-line');line.append(node('span','',name+' — '+qty+' ('+unit+')'));const remove=node('button','','Remover');remove.onclick=()=>{cart.delete(i);saveState();updateQuoteSummary();showDialog('cart')};line.append(remove);body.append(line);lines.push(name+' — '+qty+' ('+unit+')')}const a=node('a','primary','Solicitar orçamento no WhatsApp');a.href=wa+'?text='+encodeURIComponent('Olá! Gostaria de um orçamento:\n'+lines.join('\n'));a.target='_blank';a.rel='noopener noreferrer';if(window.CONSTRUIR_SERVER_URL&&/^https:\/\//.test(window.CONSTRUIR_SERVER_URL)){const buy=node('a','primary','Ir à loja de compra online');buy.href=window.CONSTRUIR_SERVER_URL.replace(/\/$/,'')+'/catalogo';body.append(buy,node('p','muted','Selecione os produtos e quantidades reais no catálogo da loja online. A lista de categorias desta apresentação não é um pedido.'));}const go=node('a','secondary','Completar dados do orçamento');go.href='#orcamento';go.onclick=()=>{$('#modal').close();updateQuoteSummary()};const totals = Array.from(cart, ([sku, qty]) => {
+ if(type==='cart'){if(!cart.size)body.append(node('p','','Sua lista de orçamento está vazia. Adicione materiais no catálogo.'));else{const lines=[];for(const [i,q] of cart){const [name,unit,,image]=items.get(i);const qty=new Intl.NumberFormat('pt-BR',{maximumFractionDigits:2}).format(q);const line=node('div','quote-line');const thumb=node('img','quote-thumb');thumb.src=src(image);thumb.alt='';line.append(thumb,node('span','',name+' — '+qty+' ('+unit+')'));const remove=node('button','','Remover');remove.onclick=()=>{cart.delete(i);saveState();updateQuoteSummary();showDialog('cart')};line.append(remove);body.append(line);lines.push(name+' — '+qty+' ('+unit+')')}const a=node('a','primary','Solicitar orçamento no WhatsApp');a.href=wa+'?text='+encodeURIComponent('Olá! Gostaria de um orçamento:\n'+lines.join('\n'));a.target='_blank';a.rel='noopener noreferrer';if(window.CONSTRUIR_SERVER_URL&&/^https:\/\//.test(window.CONSTRUIR_SERVER_URL)){const buy=node('a','primary','Ir à loja de compra online');buy.href=window.CONSTRUIR_SERVER_URL.replace(/\/$/,'')+'/catalogo';body.append(buy,node('p','muted','Selecione os produtos e quantidades reais no catálogo da loja online. A lista de categorias desta apresentação não é um pedido.'));}const go=node('a','secondary','Completar dados do orçamento');go.href='#orcamento';go.onclick=()=>{$('#modal').close();updateQuoteSummary()};const totals = Array.from(cart, ([sku, qty]) => {
   const product = items.get(sku)[5];
   return product ? Math.round(qty * product.priceCents) : null;
 });if(totals.every(total => total !== null)) body.append(node('p','price-note','Subtotal estimado: '+brl.format(totals.reduce((sum,total)=>sum+total,0)/100)));

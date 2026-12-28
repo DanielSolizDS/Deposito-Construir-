@@ -152,6 +152,11 @@ export function LocalCommercePage({
     const demo = standalone ? demoDetails.get(p.id) : undefined;
     return demo ? `../src/assets/images/${demo.image}` : null;
   };
+  const thumb = (id: string) => {
+    const p = data.products.find((item) => item.id === id);
+    const source = p && photo(p);
+    return source ? <img className="local-thumb" src={source} alt="" /> : null;
+  };
   const refresh = () => {
     try {
       setData(repository.read());
@@ -998,6 +1003,7 @@ export function LocalCommercePage({
                       <div key={i.productId}>
                         <b>{String(index + 1).padStart(2, "0")}</b>
                         <span>
+                          {thumb(p.id)}
                           <strong>{p.name}</strong>
                           <small>
                             {formatBRL(unit)} / {p.unit}
@@ -1214,10 +1220,13 @@ export function LocalCommercePage({
                     {formatDateTimeBR(o.createdAt)} ·{" "}
                     {o.channel === "loja" ? "Loja" : "PDV"}
                   </p>
-                  <p>
-                    {o.lines
-                      .map((l) => `${formatQtyBR(l.qty)} ${l.unit} ${l.name}`)
-                      .join(" · ")}
+                  <p className="local-order-lines">
+                    {o.lines.map((l) => (
+                      <span key={l.productId}>
+                        {thumb(l.productId)}
+                        {formatQtyBR(l.qty)} {l.unit} {l.name}
+                      </span>
+                    ))}
                   </p>
                   <strong>{formatBRL(o.totalCents)}</strong>
                   <p className="muted">
@@ -1389,6 +1398,43 @@ export function LocalCommercePage({
                   </label>
                   <button className="primary" disabled={busy}>
                     Salvar dados
+                  </button>
+                </form>
+              </section>
+              <section className="local-card">
+                <h2>Trocar senha</h2>
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    const form = e.currentTarget;
+                    const f = new FormData(form);
+                    run(async () => {
+                      const next = String(f.get("next"));
+                      if (next !== String(f.get("confirm")))
+                        throw new Error("A confirmação não é igual à nova senha.");
+                      await repository.changePin(String(f.get("current")), next);
+                      form.reset();
+                    }, "Senha alterada.");
+                  }}
+                >
+                  {[
+                    ["current", "Senha atual"],
+                    ["next", "Nova senha (6 a 12 números)"],
+                    ["confirm", "Repita a nova senha"],
+                  ].map(([name, label]) => (
+                    <label key={name}>
+                      {label}
+                      <input
+                        name={name}
+                        type="password"
+                        inputMode="numeric"
+                        autoComplete="off"
+                        required
+                      />
+                    </label>
+                  ))}
+                  <button className="primary" disabled={busy}>
+                    Trocar senha
                   </button>
                 </form>
               </section>
@@ -1636,6 +1682,7 @@ export function LocalCommercePage({
                 return (
                   <div key={p.id}>
                     <span>
+                      {thumb(p.id)}
                       <strong>{p.name}</strong>
                       <small>
                         {formatBRL(lineTotalCents(p.priceCents, i.qty))}

@@ -369,3 +369,19 @@ test("Foto enviada no cadastro aparece em Produtos e estoque e no caixa", async 
     /^data:image\/jpeg/,
   );
 });
+test("Trocar senha nas configurações passa a exigir a nova", async ({ page }) => {
+  await setup(page);
+  await page.getByRole("button", { name: "Configurações", exact: true }).click();
+  await page.getByLabel("Senha atual").fill("123456");
+  await page.getByLabel("Nova senha (6 a 12 números)").fill("654321");
+  await page.getByLabel("Repita a nova senha").fill("654321");
+  await page.getByRole("button", { name: "Trocar senha" }).click();
+  await expect(page.getByText("Senha alterada.")).toBeVisible();
+  await page.getByRole("button", { name: "Bloquear" }).click();
+  await page.getByRole("button", { name: "Caixa (PDV)", exact: true }).click();
+  await page.getByLabel("Senha da loja", { exact: true }).fill("654321");
+  await page.keyboard.press("Enter");
+  await expect(
+    page.getByRole("heading", { name: "Caixa (PDV)", exact: true }),
+  ).toBeVisible();
+});

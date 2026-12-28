@@ -504,6 +504,22 @@ export class LocalCommerce {
     this.unlocked = true;
     this.remember(owner.hash);
   }
+  async changePin(current: string, next: string) {
+    if (!this.unlocked) throw new Error("Entre no acesso da loja.");
+    const owner = this.read().owner;
+    if (!owner || (await hashPin(current, owner.salt)) !== owner.hash)
+      throw new Error("Senha atual incorreta.");
+    if (!/^\d{6,12}$/.test(next))
+      throw new Error("Defina uma senha numérica de 6 a 12 dígitos.");
+    const salt = Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) =>
+      b.toString(16).padStart(2, "0"),
+    ).join("");
+    const hash = await hashPin(next, salt);
+    await this.commit("Senha da loja alterada", (d) => {
+      d.owner = { salt, hash };
+    });
+    this.remember(hash);
+  }
   lock() {
     this.unlocked = false;
     this.remember("");

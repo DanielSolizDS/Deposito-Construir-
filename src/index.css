@@ -307,3 +307,6 @@
 .local-stock-name img{width:56px;height:56px;object-fit:cover;border-radius:8px;flex:none}
 .local-stock-name svg{width:56px;flex:none;color:#677986}
 .local-photo-preview{width:96px;height:96px;object-fit:cover;border-radius:10px}
+.local-thumb{width:36px;height:36px;object-fit:cover;border-radius:6px;margin-right:8px;float:left}
+.local-order-lines{display:flex;flex-wrap:wrap;gap:8px 16px}
+.local-order-lines span{display:inline-flex;align-items:center}
