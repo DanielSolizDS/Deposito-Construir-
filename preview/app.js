@@ -29,7 +29,7 @@ const node=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.classNa
 function setFilter(next='all',search=''){filter=next;query=search;onlyFavorites=false;page=1;$('#favorites').setAttribute('aria-pressed','false');$('#search').value=search;document.querySelectorAll('[data-filter]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.filter===filter)));render();}
 function productCard({item:[name,unit,cat,image,calc,product],i}){
   const card=node('article','card');const img=node('img');img.src=imageRoot+image;img.alt='';img.loading='lazy';
-  const f=node('button','fav',fav.has(i)?'♥':'♡');f.type='button';f.setAttribute('aria-label','Favoritar '+name);f.setAttribute('aria-pressed',String(fav.has(i)));f.onclick=()=>{fav.has(i)?fav.delete(i):fav.add(i);saveState();render();renderHighlights();};
+  const f=node('button','fav',fav.has(i)?'♥':'♡');f.type='button';f.setAttribute('aria-label','Favoritar '+name);f.setAttribute('aria-pressed',String(fav.has(i)));f.onclick=()=>{fav.has(i)?fav.delete(i):fav.add(i);saveState();render();};
   const body=node('div','card-body');body.append(node('span','card-unit',product ? product.sku + ' · ' + unit : unit),node('h3','',name));
   if(product) {
     body.append(node('p','price-note',brl.format(product.priceCents / 100) + ' / ' + unit),
@@ -41,7 +41,6 @@ function productCard({item:[name,unit,cat,image,calc,product],i}){
   q.step = fractional ? '0.1' : '1';q.value='1';q.setAttribute('aria-label','Quantidade de '+name);
   const add=node('button','primary','Adicionar');add.onclick=()=>{const n=Number(q.value);if(!q.checkValidity()||!Number.isFinite(n)||n<=0){q.reportValidity();return}const current=cart.get(i)||0;cart.set(i,Math.round((current+n)*100)/100);saveState();notify('Adicionado à lista de orçamento');};row.append(q,add);body.append(row);card.append(img,f,body);return card;
 }
-function renderHighlights(){const host=$('#home-products');host.replaceChildren();const seen=new Set();for(const [i,item] of items){const product=item[5];if(!product||seen.has(product.department))continue;seen.add(product.department);host.append(productCard({item,i}));if(seen.size===8)break}}
 function render(){
  const host=$('#cards');host.replaceChildren();let count=0; const visible=Array.from(items, ([i,item]) => ({item,i})).filter(({item:[name,unit,cat,,,product,group],i}) =>
   (product || (onlyFavorites && fav.has(i))) &&
@@ -55,13 +54,16 @@ const menu=$('#category-menu'),departments=$('#departments');
 groups.forEach(({name,image})=>{const b=node('button','',name);b.onclick=()=>{setFilter('all',name);$('.categories-menu').open=false;location.hash='materiais'};menu.append(b);
  const d=node('button','dept');const im=node('img');im.src=imageRoot+image;im.alt='';im.loading='lazy';d.append(im,node('span','',name));d.onclick=()=>{setFilter('all',name);location.hash='materiais'};departments.append(d)});
 groups.slice(0,8).forEach(({name,image})=>{const card=node('button','home-cat');card.type='button';const im=node('img');im.src=imageRoot+image;im.alt='';im.loading='lazy';card.append(im,node('span','',name));card.onclick=()=>{setFilter('all',name);location.hash='materiais'};$('#home-cats').append(card)});
-renderHighlights();
 document.querySelectorAll('[data-filter]').forEach(b=>b.onclick=()=>setFilter(b.dataset.filter));document.querySelectorAll('[data-reset]').forEach(a=>a.addEventListener('click',()=>setFilter()));
 $('#search-form').addEventListener('submit',e=>{e.preventDefault();setFilter('all',$('#search').value.trim());location.hash='materiais'});
 $('#favorites').onclick=()=>{filter='all';query='';$('#search').value='';onlyFavorites=!onlyFavorites;page=1;document.querySelectorAll('[data-filter]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.filter==='all')));$('#favorites').setAttribute('aria-pressed',String(onlyFavorites));render();location.hash='materiais'};
-const slides=[['hero_brand_showcase_1795455254099.jpg','Construir — Sua obra, nossa solução.'],['media_1795455314459_92dbd826.jpg','Materiais de construção'],['media_1795455314499_111348ec.jpg','Produtos para sua obra']];let slide=0;
-function move(delta){slide=(slide+delta+slides.length)%slides.length;$('#banner-image').src=imageRoot+slides[slide][0];$('#banner-image').alt=slides[slide][1];$('#banner-position').textContent=String(slide+1).padStart(2,'0')+' / '+String(slides.length).padStart(2,'0')}
-$('#prev-banner').onclick=()=>move(-1);$('#next-banner').onclick=()=>move(1);
+const offers=[...document.querySelectorAll('.offer-slide')];let offer=0,offerPaused=false;
+function showOffer(next){offer=(next+offers.length)%offers.length;$('#offers-track').style.transform='translateX(-'+offer*100+'%)';offers.forEach((el,i)=>el.inert=i!==offer);$('#offer-position').textContent=(offer+1)+' / '+offers.length}
+offers.forEach(el=>el.addEventListener('click',()=>setFilter('all',el.dataset.category)));
+$('#offer-prev').onclick=()=>showOffer(offer-1);$('#offer-next').onclick=()=>showOffer(offer+1);
+const area=$('.offers');for(const [on,value] of [['pointerenter',true],['pointerleave',false],['focusin',true],['focusout',false]])area.addEventListener(on,()=>offerPaused=value);
+if(!matchMedia('(prefers-reduced-motion: reduce)').matches)setInterval(()=>{if(!offerPaused&&!document.hidden)showOffer(offer+1)},4500);
+showOffer(0);
 // Apenas demonstra o fluxo para a loja avaliar: não pede dados de pagamento, não envia nem cobra nada.
 function showCheckout(total){const body=$('#modal-content');body.replaceChildren();$('#modal-title').textContent='Pagamento (demonstração)';
   const form=node('form','demo-pay');form.append(node('p','demo-warning','Demonstração: nenhum valor será cobrado e nenhum pedido será registrado.'));
