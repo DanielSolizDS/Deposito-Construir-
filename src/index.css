@@ -303,3 +303,7 @@
 /* Cartões do caixa com altura do próprio conteúdo (foto, nome e preço sempre visíveis) */
 .local-product-list.pos-tiles{grid-auto-rows:max-content}
 @media(min-width:1101px){.local-back{display:none!important}}
+.local-stock-name{display:flex;align-items:center;gap:12px;min-width:200px}
+.local-stock-name img{width:56px;height:56px;object-fit:cover;border-radius:8px;flex:none}
+.local-stock-name svg{width:56px;flex:none;color:#677986}
+.local-photo-preview{width:96px;height:96px;object-fit:cover;border-radius:10px}

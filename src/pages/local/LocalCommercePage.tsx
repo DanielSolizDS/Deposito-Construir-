@@ -79,6 +79,20 @@ const tabs: { id: View; name: string; icon: typeof Store }[] = [
   { id: "configuracoes", name: "Configurações", icon: Settings },
 ];
 
+// Foto reduzida no próprio aparelho: cabe no armazenamento do navegador.
+async function readPhoto(file: File) {
+  const bitmap = await createImageBitmap(file);
+  const scale = Math.min(1, 360 / Math.max(bitmap.width, bitmap.height));
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+  canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+  const context = canvas.getContext("2d")!;
+  context.fillStyle = "#fff";
+  context.fillRect(0, 0, canvas.width, canvas.height);
+  context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  return canvas.toDataURL("image/jpeg", 0.75);
+}
+
 export function LocalCommercePage({
   onNavigate,
   standalone = false,
@@ -132,6 +146,12 @@ export function LocalCommercePage({
   );
   const cash = data.cash.find((c) => !c.closedAt);
   const summary = localSummary(data);
+  // Foto cadastrada pela loja; sem ela, a ilustração do catálogo de demonstração.
+  const photo = (p: LocalProduct) => {
+    if (p.image?.startsWith("data:image/")) return p.image;
+    const demo = standalone ? demoDetails.get(p.id) : undefined;
+    return demo ? `../src/assets/images/${demo.image}` : null;
+  };
   const refresh = () => {
     try {
       setData(repository.read());
@@ -644,8 +664,8 @@ export function LocalCommercePage({
                   return (
                   <article className="local-card" key={p.id}>
                     <div className="local-product-icon">
-                      {demo ? (
-                        <img src={`../src/assets/images/${demo.image}`} alt="" loading="lazy" />
+                      {photo(p) ? (
+                        <img src={photo(p)!} alt="" loading="lazy" />
                       ) : (
                         <Package size={34} />
                       )}
@@ -767,10 +787,19 @@ export function LocalCommercePage({
                   {data.products.map((p) => (
                     <tr key={p.id}>
                       <td>
-                        <strong>{p.name}</strong>
-                        <small>
-                          {p.sku} · {p.active ? "Ativo" : "Inativo"}
-                        </small>
+                        <div className="local-stock-name">
+                          {photo(p) ? (
+                            <img src={photo(p)!} alt="" loading="lazy" />
+                          ) : (
+                            <Package size={28} />
+                          )}
+                          <span>
+                            <strong>{p.name}</strong>
+                            <small>
+                              {p.sku} · {p.active ? "Ativo" : "Inativo"}
+                            </small>
+                          </span>
+                        </div>
                       </td>
                       <td>
                         {formatBRL(p.priceCents)} / {p.unit}
@@ -922,12 +951,8 @@ export function LocalCommercePage({
                       disabled={busy || Boolean(selectedOrder)}
                       onClick={() => add("pdv", p)}
                     >
-                      {standalone && demoDetails.get(p.id) && (
-                        <img
-                          src={`../src/assets/images/${demoDetails.get(p.id)!.image}`}
-                          alt=""
-                          loading="lazy"
-                        />
+                      {photo(p) && (
+                        <img src={photo(p)!} alt="" loading="lazy" />
                       )}
                       <span>
                         {p.name}
@@ -1710,7 +1735,12 @@ export function LocalCommercePage({
                 e.preventDefault();
                 const f = new FormData(e.currentTarget);
                 run(async () => {
+                  const file = f.get("photo");
                   await repository.saveProduct({
+                    image:
+                      file instanceof File && file.size
+                        ? await readPhoto(file)
+                        : productModal?.image,
                     id: productModal?.id,
                     serverId: productModal?.serverId,
                     name: String(f.get("name")),
@@ -1729,6 +1759,17 @@ export function LocalCommercePage({
                 }, "Produto salvo na loja e no caixa.");
               }}
             >
+              <label>
+                Foto do produto
+                <input name="photo" type="file" accept="image/*" />
+              </label>
+              {productModal && photo(productModal) && (
+                <img
+                  className="local-photo-preview"
+                  src={photo(productModal)!}
+                  alt="Foto atual do produto"
+                />
+              )}
               <label>
                 Nome do produto
                 <input name="name" defaultValue={productModal?.name} required />

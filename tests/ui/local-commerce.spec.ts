@@ -345,3 +345,27 @@ test("Senha é lembrada ao sair e voltar, e Bloquear volta a pedir", async ({
     page.getByRole("button", { name: "Acesso da loja", exact: true }),
   ).toBeVisible();
 });
+
+test("Foto enviada no cadastro aparece em Produtos e estoque e no caixa", async ({
+  page,
+}) => {
+  await setup(page);
+  await product(page);
+  await page.getByRole("button", { name: "Editar", exact: true }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog
+    .getByLabel("Foto do produto")
+    .setInputFiles("public/pdv-icon-512.png");
+  await dialog.getByRole("button", { name: "Salvar produto" }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.locator(".local-stock-name img")).toHaveAttribute(
+    "src",
+    /^data:image\/jpeg/,
+  );
+  await page.reload();
+  await page.getByRole("button", { name: "Caixa (PDV)", exact: true }).click();
+  await expect(page.locator(".pos-tiles img")).toHaveAttribute(
+    "src",
+    /^data:image\/jpeg/,
+  );
+});

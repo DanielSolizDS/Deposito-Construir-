@@ -16,6 +16,7 @@ export type LocalProduct = {
   stock: number;
   active: boolean;
   serverId?: number;
+  image?: string;
 };
 export type LocalItem = { productId: string; qty: number };
 export type LocalPayment = {
