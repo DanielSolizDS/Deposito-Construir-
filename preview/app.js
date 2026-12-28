@@ -27,15 +27,9 @@ saveState();
 const norm=s=>String(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
 const node=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e};
 function setFilter(next='all',search=''){filter=next;query=search;onlyFavorites=false;page=1;$('#favorites').setAttribute('aria-pressed','false');$('#search').value=search;document.querySelectorAll('[data-filter]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.filter===filter)));render();}
-function render(){
- const host=$('#cards');host.replaceChildren();let count=0; const visible=Array.from(items, ([i,item]) => ({item,i})).filter(({item:[name,unit,cat,,,product,group],i}) =>
-  (product || (onlyFavorites && fav.has(i))) &&
-  (filter==='all'||filter===cat) &&
-  (!query||norm([name,unit,group,product?.sku,product?.description].join(' ')).includes(norm(query))) &&
-  (!onlyFavorites||fav.has(i))); if(sort!=='default')visible.sort((a,b)=>a.item[0].localeCompare(b.item[0],'pt-BR')*(sort==='desc'?-1:1)); const pages=Math.max(1,Math.ceil(visible.length/pageSize));page=Math.min(Math.max(page,1),pages);
- visible.slice((page-1)*pageSize,page*pageSize).forEach(({item:[name,unit,cat,image,calc,product],i})=>{
-  count++;const card=node('article','card');const img=node('img');img.src=imageRoot+image;img.alt='';img.loading='lazy';
-  const f=node('button','fav',fav.has(i)?'♥':'♡');f.type='button';f.setAttribute('aria-label','Favoritar '+name);f.setAttribute('aria-pressed',String(fav.has(i)));f.onclick=()=>{fav.has(i)?fav.delete(i):fav.add(i);saveState();render();};
+function productCard({item:[name,unit,cat,image,calc,product],i}){
+  const card=node('article','card');const img=node('img');img.src=imageRoot+image;img.alt='';img.loading='lazy';
+  const f=node('button','fav',fav.has(i)?'♥':'♡');f.type='button';f.setAttribute('aria-label','Favoritar '+name);f.setAttribute('aria-pressed',String(fav.has(i)));f.onclick=()=>{fav.has(i)?fav.delete(i):fav.add(i);saveState();render();renderHighlights();};
   const body=node('div','card-body');body.append(node('span','card-unit',product ? product.sku + ' · ' + unit : unit),node('h3','',name));
   if(product) {
     body.append(node('p','price-note',brl.format(product.priceCents / 100) + ' / ' + unit),
@@ -45,14 +39,23 @@ function render(){
   const row=node('div','quantity-row');const q=node('input');q.type='number';const fractional = !product || fractionalUnits.has(unit);
   q.min = product && unit === 'm³' ? '0.5' : fractional ? '0.1' : '1';
   q.step = fractional ? '0.1' : '1';q.value='1';q.setAttribute('aria-label','Quantidade de '+name);
-  const add=node('button','primary','Adicionar');add.onclick=()=>{const n=Number(q.value);if(!q.checkValidity()||!Number.isFinite(n)||n<=0){q.reportValidity();return}const current=cart.get(i)||0;cart.set(i,Math.round((current+n)*100)/100);saveState();notify('Adicionado à lista de orçamento');};row.append(q,add);body.append(row);card.append(img,f,body);host.append(card);
- });
+  const add=node('button','primary','Adicionar');add.onclick=()=>{const n=Number(q.value);if(!q.checkValidity()||!Number.isFinite(n)||n<=0){q.reportValidity();return}const current=cart.get(i)||0;cart.set(i,Math.round((current+n)*100)/100);saveState();notify('Adicionado à lista de orçamento');};row.append(q,add);body.append(row);card.append(img,f,body);return card;
+}
+function renderHighlights(){const host=$('#home-products');host.replaceChildren();const seen=new Set();for(const [i,item] of items){const product=item[5];if(!product||seen.has(product.department))continue;seen.add(product.department);host.append(productCard({item,i}));if(seen.size===8)break}}
+function render(){
+ const host=$('#cards');host.replaceChildren();let count=0; const visible=Array.from(items, ([i,item]) => ({item,i})).filter(({item:[name,unit,cat,,,product,group],i}) =>
+  (product || (onlyFavorites && fav.has(i))) &&
+  (filter==='all'||filter===cat) &&
+  (!query||norm([name,unit,group,product?.sku,product?.description].join(' ')).includes(norm(query))) &&
+  (!onlyFavorites||fav.has(i))); if(sort!=='default')visible.sort((a,b)=>a.item[0].localeCompare(b.item[0],'pt-BR')*(sort==='desc'?-1:1)); const pages=Math.max(1,Math.ceil(visible.length/pageSize));page=Math.min(Math.max(page,1),pages);
+ visible.slice((page-1)*pageSize,page*pageSize).forEach(entry=>{count++;host.append(productCard(entry))});
  $('#result-count').textContent=visible.length+' produtos encontrados'+(visible.length?' · Página '+page+' de '+pages:'');if(!count)host.append(node('p','empty','Nenhum material encontrado. Altere a busca ou o filtro.'));const pagination=$('#pagination');pagination.replaceChildren();if(pages>1){for(let p=1;p<=pages;p++){const b=node('button','',String(p));b.type='button';b.setAttribute('aria-label','Página '+p);if(p===page)b.setAttribute('aria-current','page');b.onclick=()=>{page=p;render();$('#materiais').scrollIntoView({block:'start'})};pagination.append(b)}}
 }
 const menu=$('#category-menu'),departments=$('#departments');
 groups.forEach(({name,image})=>{const b=node('button','',name);b.onclick=()=>{setFilter('all',name);$('.categories-menu').open=false;location.hash='materiais'};menu.append(b);
  const d=node('button','dept');const im=node('img');im.src=imageRoot+image;im.alt='';im.loading='lazy';d.append(im,node('span','',name));d.onclick=()=>{setFilter('all',name);location.hash='materiais'};departments.append(d)});
 groups.slice(0,8).forEach(({name,image})=>{const card=node('button','home-cat');card.type='button';const im=node('img');im.src=imageRoot+image;im.alt='';im.loading='lazy';card.append(im,node('span','',name));card.onclick=()=>{setFilter('all',name);location.hash='materiais'};$('#home-cats').append(card)});
+renderHighlights();
 document.querySelectorAll('[data-filter]').forEach(b=>b.onclick=()=>setFilter(b.dataset.filter));document.querySelectorAll('[data-reset]').forEach(a=>a.addEventListener('click',()=>setFilter()));
 $('#search-form').addEventListener('submit',e=>{e.preventDefault();setFilter('all',$('#search').value.trim());location.hash='materiais'});
 $('#favorites').onclick=()=>{filter='all';query='';$('#search').value='';onlyFavorites=!onlyFavorites;page=1;document.querySelectorAll('[data-filter]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.filter==='all')));$('#favorites').setAttribute('aria-pressed',String(onlyFavorites));render();location.hash='materiais'};

@@ -32,3 +32,25 @@ body{background:#f4f6f8;font-size:14px}.wrap{max-width:1240px}.skip-link{positio
 /* Celular: banner inteiro, sem corte */
 @media(max-width:640px){.hero-grid .hero-visual{max-height:none;aspect-ratio:auto;width:100%}.hero-grid .hero-visual img{height:auto;aspect-ratio:16/9;object-fit:cover}.hero-grid .banner-controls{position:static;justify-content:flex-end}.benefits-grid small{display:none}}
 @media(prefers-reduced-motion:reduce){.home-cat:hover{transform:none}}
+
+/* Destaques, passos do pedido e rodapé */
+.home-products{padding-bottom:40px}
+.home-products .home-cats-head{margin-bottom:4px}
+.home-products>p{margin:0 0 16px}
+.home-steps{background:#fff;border-top:1px solid var(--line);padding:36px 0 40px;text-align:center}
+.home-steps h2{margin-bottom:22px}
+.home-steps ol{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;list-style:none;counter-reset:passo;padding:0;margin:0 0 24px;text-align:left}
+.home-steps li{counter-increment:passo;display:grid;grid-template-columns:auto 1fr;column-gap:14px;align-content:start;border:1px solid var(--line);border-radius:12px;padding:18px}
+.home-steps li::before{content:counter(passo);grid-row:span 2;display:grid;place-items:center;width:38px;height:38px;border-radius:50%;background:var(--orange);color:#fff;font-weight:700}
+.home-steps li span{font-size:12px;color:var(--muted);line-height:1.6}
+.footer-links{display:flex;flex-wrap:wrap;gap:18px;font-size:12px}
+.footer-links a:hover,.footer-contact:hover{color:var(--yellow)}
+.footer-contact{font-size:12px;font-weight:600}
+@media(min-width:851px){.footer-contact{margin-right:170px}}
+@media(max-width:850px){.home-steps ol{grid-template-columns:1fr}}
+@media(max-width:490px){
+.home-options .home-option{grid-template-columns:1fr;justify-items:start;align-content:start;row-gap:8px;padding:14px}
+.floating-wa{width:52px;height:52px;padding:0;justify-content:center;font-size:0;gap:0}
+.floating-wa svg{width:26px;height:26px}
+.home-products .card .muted{display:none}
+}
