@@ -36,3 +36,11 @@ if (import.meta.env.PROD && "serviceWorker" in navigator) {
       .catch(() => {});
   });
 }
+// Celulares sem botão de voltar (e telas cheias) precisam de um caminho visível para o site.
+const back = document.createElement("a");
+back.href = new URL("../preview/", location.href).href;
+back.textContent = "← Voltar ao site";
+back.style.cssText =
+  "position:fixed;left:14px;bottom:14px;z-index:60;display:inline-flex;align-items:center;min-height:48px;padding:0 20px;border-radius:30px;background:#23282d;color:#fff;font-weight:700;font-size:14px;text-decoration:none;box-shadow:0 5px 18px #0004;border:1px solid #ffffff30";
+document.body.style.paddingBottom = "84px";
+document.body.appendChild(back);

@@ -124,3 +124,9 @@ div.wrap.next-steps{margin-top:0;padding-bottom:40px;width:100%}
 .home-cat span{font-size:15px}
 .card img{height:240px;object-fit:cover;padding:0}
 }
+
+/* Botão de voltar, sempre à mão fora do início */
+.back-button{position:fixed;left:14px;bottom:18px;z-index:6;display:inline-flex;align-items:center;min-height:48px;padding:0 20px;border:1px solid #ffffff30;border-radius:30px;background:#23282d;color:#fff;font-weight:700;font-size:14px;box-shadow:0 5px 18px #0004}
+body[data-route=inicio] .back-button{display:none}
+body:not([data-route=inicio]) footer{padding-bottom:84px!important}
+@media(max-width:490px){.back-button{bottom:12px}}
