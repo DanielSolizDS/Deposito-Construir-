@@ -122,6 +122,10 @@ function listLines(){return Array.from(cart,([i,q])=>items.get(i)[0]+' — '+new
 function updateQuoteSummary(){const lines=listLines();$('#quote-list-summary').textContent=lines.length?'Materiais adicionados: '+lines.join('; '):'Nenhum material adicionado pelo catálogo. Você também pode informar os materiais acima.';$('#quote-send').hidden=true;$('#quote-send').removeAttribute('href');}
 function route(){const hash=location.hash.slice(1);const target=hash.startsWith('calc-')?'calculadora':hash==='departamentos'?'materiais':routes.includes(hash)?hash:'inicio';document.querySelectorAll('[data-view]').forEach(v=>v.hidden=v.dataset.view!==target);document.body.dataset.route=target;document.querySelectorAll('.nav-row>a').forEach(a=>{if(a.getAttribute('href')==='#'+target)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});if(target==='orcamento')updateQuoteSummary();if(hash.startsWith('calc-')){const el=document.getElementById(hash);if(el)el.scrollIntoView({block:'start'});else window.scrollTo(0,0);}else window.scrollTo(0,0);}
 window.addEventListener('hashchange',route);route();
+const setMenu=open=>{$('#main-nav').classList.toggle('open',open);$('#menu-toggle').setAttribute('aria-expanded',String(open))};
+$('#menu-toggle').onclick=()=>setMenu(!$('#main-nav').classList.contains('open'));
+$('#main-nav').addEventListener('click',e=>{if(e.target.closest('a,.dropdown button'))setMenu(false)});
+window.addEventListener('hashchange',()=>setMenu(false));
 // Voltar: conta as telas abertas dentro do site; quem chegou por um link direto volta para o início.
 let depth=history.state?.depth||0;
 window.addEventListener('hashchange',()=>{if(history.state?.depth===undefined){depth+=1;history.replaceState({depth},'')}else depth=history.state.depth});

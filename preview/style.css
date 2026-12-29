@@ -160,3 +160,16 @@ body:not([data-route=inicio]) footer{padding-bottom:84px!important}
 @media(prefers-reduced-motion:reduce){.truck .brick{animation:none}}
 
 .measure{font-size:12px}.measure summary{cursor:pointer;color:#a64300;font-weight:650}.measure label,.delivery{display:grid;gap:4px;margin-top:8px;font-weight:600}.measure input,.delivery select{width:100%;padding:8px;border:1px solid var(--line);border-radius:8px;font:inherit}.measure output{display:block;margin-top:8px;color:var(--muted)}
+
+/* Celular: menu em um botão, abertura curta e categorias logo no começo */
+.menu-toggle{display:none}
+@media(max-width:850px){
+.menu-toggle{display:grid;place-items:center;width:40px;height:36px;border:0;border-radius:8px;background:#ffffff14;color:#fff;font-size:20px}
+.nav-bar:not(.open){display:none}
+.top-strip,.film-grid .film-facade{display:none}
+.film{min-height:0}.film-grid{padding-bottom:22px}.film-grid .film-copy{padding-top:0}
+body[data-route=inicio] #home-view{display:flex;flex-direction:column}
+#home-view>.home-cats{order:1;padding-top:18px;padding-bottom:8px}
+#home-view>.truck-road,#home-view>.offers,#home-view>.home-steps{order:2}
+}
+@media(max-width:490px){.film-copy h1{font-size:34px}.film-copy>p:not(.eyebrow){font-size:13px}.actions .whatsapp{display:none}}
