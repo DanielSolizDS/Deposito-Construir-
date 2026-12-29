@@ -158,3 +158,5 @@ body:not([data-route=inicio]) footer{padding-bottom:84px!important}
 .truck .brick5{animation:brick5 11s linear infinite}
 @keyframes brick5{0%,56%{opacity:0;transform:translateY(-70px)}57%{opacity:1}64%{transform:translateY(0)}65.5%{transform:translateY(-4px)}67%,100%{opacity:1;transform:translateY(0)}}
 @media(prefers-reduced-motion:reduce){.truck .brick{animation:none}}
+
+.measure{font-size:12px}.measure summary{cursor:pointer;color:#a64300;font-weight:650}.measure label,.delivery{display:grid;gap:4px;margin-top:8px;font-weight:600}.measure input,.delivery select{width:100%;padding:8px;border:1px solid var(--line);border-radius:8px;font:inherit}.measure output{display:block;margin-top:8px;color:var(--muted)}
