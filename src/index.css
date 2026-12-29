@@ -310,3 +310,28 @@
 .local-thumb{width:36px;height:36px;object-fit:cover;border-radius:6px;margin-right:8px;float:left}
 .local-order-lines{display:flex;flex-wrap:wrap;gap:8px 16px}
 .local-order-lines span{display:inline-flex;align-items:center}
+
+/* Painel administrativo */
+.local-workspace .dash .local-kpis small{display:block;margin-top:6px;color:#59636d;font-size:12px;line-height:1.4}
+.local-workspace .dash .local-kpis small.up{color:#17703a}
+.local-workspace .dash .local-kpis small.down{color:#a92b1c}
+.dash-toolbar{display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:center;margin:4px 0 14px}
+.local-workspace .dash-toolbar button[aria-pressed=true]{background:#23282d;border-color:#23282d;color:#fff}
+.local-workspace .dash-sample{display:flex;flex-direction:row;align-items:center;gap:8px;font-weight:600}
+.local-workspace .dash-sample input{width:18px;height:18px;min-height:0}
+.dash-warning{background:#fff4d6;border:1px solid #ecc55c;color:#5c4300;border-radius:9px;padding:11px 14px;font-weight:700}
+.local-workspace .dash-panel{margin:14px 0;min-width:0}
+.dash-chart{display:flex;align-items:stretch;gap:2px;height:190px;border-bottom:1px solid #d4dce3}
+.local-workspace button.dash-bar{position:static;flex:1;min-width:0;height:100%;min-height:0;padding:0;gap:0;border:0;border-radius:0;background:transparent;display:flex;align-items:flex-end}
+.dash-chart{position:relative}
+.dash-bar i{display:block;width:100%;background:#ff6a00;border-radius:4px 4px 0 0}
+.dash-bar span{display:none;position:absolute;top:0;right:0;background:#23282d;color:#fff;padding:5px 10px;border-radius:7px;font-size:12px;pointer-events:none}
+.dash-bar:hover span,.dash-bar:focus span{display:block}
+.dash-bar:hover i,.dash-bar:focus i{background:#b64a00}
+.dash-axis{display:flex;justify-content:space-between;color:#59636d;font-size:12px;margin-top:6px}
+.dash-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.dash-ranking{list-style:none;margin:0;padding:0}
+.dash-ranking li{display:grid;grid-template-columns:1fr auto;gap:4px 10px;margin-bottom:11px}
+.dash-ranking i{grid-column:1/-1;height:8px;border-radius:4px;background:#ff6a00}
+@media(max-width:700px){.dash-grid{grid-template-columns:1fr}}
+.local-workspace .dash>h2,.local-workspace .dash~h2{margin:22px 0 10px;font-size:18px;font-weight:700}.local-workspace .dash-panel h2{margin:0 0 10px;font-size:17px;font-weight:700}.dash-warning{margin:0 0 14px}

@@ -10,6 +10,7 @@ import {
   X,
   Plus,
   Printer,
+  LayoutDashboard,
   Download,
   RefreshCw,
   LogOut,
@@ -22,13 +23,13 @@ import {
   emptyLocalData,
   LOCAL_EVENT,
   LOCAL_KEY,
-  localSummary,
   type LocalData,
   type LocalItem,
   type LocalOrder,
   type LocalPayment,
   type LocalProduct,
 } from "../../local/commerce.ts";
+import { Dashboard } from "./Dashboard.tsx";
 import { demoDetails, demoProducts } from "../../local/demoCatalog.ts";
 import { lineTotalCents } from "../../../shared/commerce.ts";
 import {
@@ -75,7 +76,7 @@ const tabs: { id: View; name: string; icon: typeof Store }[] = [
   { id: "pedidos", name: "Pedidos", icon: Receipt },
   { id: "pdv", name: "Caixa (PDV)", icon: MonitorSmartphone },
   { id: "produtos", name: "Produtos e estoque", icon: Package },
-  { id: "resumo", name: "Resumo de vendas", icon: Receipt },
+  { id: "resumo", name: "Painel administrativo", icon: LayoutDashboard },
   { id: "configuracoes", name: "Configurações", icon: Settings },
 ];
 
@@ -118,11 +119,13 @@ export function LocalCommercePage({
       return (e as Error).message;
     }
   });
-  const openPdv = standalone && window.location.hash === "#pdv";
+  const openPanel = standalone && window.location.hash === "#painel";
+  const openPdv = openPanel || (standalone && window.location.hash === "#pdv");
+  const firstView: View = openPanel ? "resumo" : "pdv";
   const [locked, setLocked] = useState(() => !repository.isUnlocked());
-  const [view, setView] = useState<View>(openPdv && !locked ? "pdv" : "loja");
+  const [view, setView] = useState<View>(openPdv && !locked ? firstView : "loja");
   const [accessModal, setAccessModal] = useState(openPdv && locked);
-  const [desiredView, setDesiredView] = useState<View>("pdv");
+  const [desiredView, setDesiredView] = useState<View>(firstView);
   const [cartModal, setCartModal] = useState(false);
   const [productModal, setProductModal] = useState<LocalProduct | null | false>(
     false,
@@ -145,7 +148,6 @@ export function LocalCommercePage({
     (o) => o.id === receivingOrder && o.status === "pendente",
   );
   const cash = data.cash.find((c) => !c.closedAt);
-  const summary = localSummary(data);
   // Foto cadastrada pela loja; sem ela, a ilustração do catálogo de demonstração.
   const photo = (p: LocalProduct) => {
     if (p.image?.startsWith("data:image/")) return p.image;
@@ -1290,31 +1292,7 @@ export function LocalCommercePage({
         )}
         {view === "resumo" && (
           <>
-            <div className="local-page-title">
-              <div>
-                <p>ACOMPANHAMENTO</p>
-                <h1>Resumo de vendas</h1>
-                <span>Somente vendas recebidas entram no faturamento.</span>
-              </div>
-            </div>
-            <div className="local-kpis">
-              {[
-                ["Vendas recebidas", formatBRL(summary.salesCents)],
-                ["Quantidade de vendas", String(summary.salesCount)],
-                ["Pedidos pendentes", String(summary.pending)],
-                [
-                  "Lucro bruto registrado",
-                  summary.grossProfitCents === null
-                    ? "Custos incompletos"
-                    : formatBRL(summary.grossProfitCents),
-                ],
-              ].map(([label, value]) => (
-                <article className="local-card" key={label}>
-                  <span>{label}</span>
-                  <strong>{value}</strong>
-                </article>
-              ))}
-            </div>
+            <Dashboard data={data} onProducts={() => go("produtos")} />
             <h2>Fechamentos de caixa</h2>
             <div className="local-table-wrap">
               <table>

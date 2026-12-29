@@ -12,6 +12,8 @@ for (const product of products) {
 try {
   const stored = JSON.parse(localStorage.getItem('construir-commerce-v1') || 'null');
   for (const p of stored?.products ?? []) {
+    // Se o código foi trocado no painel, o item antigo do catálogo de demonstração sai da vitrine.
+    if (p.id?.startsWith('demo-') && p.id.slice(5) !== p.sku) items.delete(p.id.slice(5));
     if (!p.active) { items.delete(p.sku); continue; }
     const base = items.get(p.sku);
     const group = groups.find(g => g.name === p.category);
