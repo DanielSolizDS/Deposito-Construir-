@@ -4,94 +4,25 @@ import { Download, Package } from "lucide-react";
 import { available, type LocalData } from "../../local/commerce.ts";
 import {
   analyze,
-  netLines,
   paymentLabels,
   periodNames,
   sampleData,
   type Period,
 } from "../../local/analytics.ts";
 import { demoProducts } from "../../local/demoCatalog.ts";
-import { buildXlsx, type Cell } from "../../utils/xlsx.ts";
+import { buildReport, LOW_STOCK } from "../../local/report.ts";
+import { buildXlsx } from "../../utils/xlsx.ts";
 import { formatBRL, formatDateTimeBR, formatQtyBR } from "../../utils/format.ts";
 
-function exportExcel(data: LocalData, view: ReturnType<typeof analyze>, period: Period, sample: boolean) {
-  const money = (cents: number | null): Cell => (cents === null ? "Sem custo" : { money: cents });
-  const bytes = buildXlsx([
-    {
-      name: "Resumo",
-      widths: [34, 22],
-      rows: [
-        ["Indicador", "Valor"],
-        ...(sample ? [["ATENÇÃO", "DADOS DE EXEMPLO"] as Cell[]] : []),
-        ["Período", periodNames[period]],
-        ["Gerado em", formatDateTimeBR(new Date().toISOString())],
-        ["Faturamento", { money: view.current.revenueCents }],
-        ["Vendas", view.current.count],
-        ["Ticket médio", { money: view.current.ticketCents }],
-        ["Lucro bruto (itens com custo)", money(view.current.profitCents)],
-        ...view.payments.map((p): Cell[] => ["Recebido em " + p.label, { money: p.cents }]),
-      ],
-    },
-    {
-      name: "Vendidos por produto",
-      widths: [14, 46, 26, 12, 8, 16, 16],
-      rows: [
-        ["Código", "Produto", "Categoria", "Quantidade", "Un.", "Valor vendido", "Lucro bruto"],
-        ...view.products.map((p): Cell[] => [
-          p.sku,
-          p.name,
-          p.category,
-          p.qty,
-          p.unit,
-          { money: p.revenueCents },
-          money(p.complete ? p.profitCents : null),
-        ]),
-      ],
-    },
-    {
-      name: "Itens vendidos",
-      widths: [16, 18, 10, 14, 46, 12, 8, 15, 15],
-      rows: [
-        ["Venda", "Data", "Canal", "Código", "Produto", "Quantidade", "Un.", "Preço", "Total"],
-        ...view.sales.flatMap((o) =>
-          netLines(o).map(({ line, netCents }): Cell[] => [
-            o.number,
-            formatDateTimeBR(o.paidAt || o.createdAt),
-            o.channel === "pdv" ? "Caixa" : "Site",
-            line.sku,
-            line.name,
-            line.qty,
-            line.unit,
-            { money: line.priceCents },
-            { money: netCents },
-          ]),
-        ),
-      ],
-    },
-    {
-      name: "Produtos e estoque",
-      widths: [14, 46, 26, 8, 15, 15, 12, 10],
-      rows: [
-        ["Código", "Produto", "Categoria", "Un.", "Preço", "Custo", "Estoque", "Situação"],
-        ...data.products.map((p): Cell[] => [
-          p.sku,
-          p.name,
-          p.category,
-          p.unit,
-          { money: p.priceCents },
-          p.costKnown ? { money: p.costCents } : "Sem custo",
-          p.stock,
-          p.active ? "Ativo" : "Inativo",
-        ]),
-      ],
-    },
-  ]);
+function exportExcel(data: LocalData, sample: boolean) {
   const url = URL.createObjectURL(
-    new Blob([bytes], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }),
+    new Blob([buildXlsx(buildReport(data, sample))], {
+      type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    }),
   );
   const a = document.createElement("a");
   a.href = url;
-  a.download = `vendas-${sample ? "EXEMPLO-" : ""}${new Date().toLocaleDateString("sv-SE")}.xlsx`;
+  a.download = `planilha-${sample ? "EXEMPLO-" : ""}${new Date().toLocaleDateString("sv-SE")}.xlsx`;
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
@@ -144,7 +75,7 @@ export function Dashboard({
   const max = Math.max(1, ...view.series.map((s) => s.cents));
   const pending = data.orders.filter((o) => o.status === "pendente").length;
   const low = data.products
-    .filter((p) => p.active && available(data, p) <= 5)
+    .filter((p) => p.active && available(data, p) <= LOW_STOCK)
     .sort((a, b) => a.stock - b.stock);
   return (
     <div className="dash">
@@ -159,9 +90,9 @@ export function Dashboard({
             <Package size={17} />
             Editar produtos e preços
           </button>
-          <button className="primary" onClick={() => exportExcel(source, view, period, sample)}>
+          <button className="primary" onClick={() => exportExcel(source, sample)}>
             <Download size={17} />
-            Baixar Excel
+            Baixar planilha completa
           </button>
         </div>
       </div>
@@ -267,7 +198,7 @@ export function Dashboard({
           </tbody>
         </table>
       </div>
-      {view.products.length > 5 && <p className="muted">A planilha traz todos os produtos vendidos.</p>}
+      {view.products.length > 5 && <p className="muted">A planilha completa traz tudo.</p>}
       <details className="dash-more">
         <summary>Ver mais detalhes</summary>
       <div className="dash-grid">
