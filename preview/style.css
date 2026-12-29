@@ -144,7 +144,6 @@ body:not([data-route=inicio]) footer{padding-bottom:84px!important}
 .truck .wheel{animation:truck-wheel .7s linear infinite}
 @keyframes truck-drive{from{transform:translateX(-190px)}to{transform:translateX(100vw)}}
 @keyframes truck-wheel{to{transform:rotate(360deg)}}
-@media(prefers-reduced-motion:reduce){.truck{animation:none;left:calc(50% - 90px)}.truck .wheel{animation:none}}
 
 /* Os tijolos caem na caçamba, um de cada vez, enquanto o caminhão passa */
 .truck .brick1{animation:brick1 11s linear infinite}
@@ -157,7 +156,6 @@ body:not([data-route=inicio]) footer{padding-bottom:84px!important}
 @keyframes brick4{0%,45%{opacity:0;transform:translateY(-70px)}46%{opacity:1}53%{transform:translateY(0)}54.5%{transform:translateY(-4px)}56%,100%{opacity:1;transform:translateY(0)}}
 .truck .brick5{animation:brick5 11s linear infinite}
 @keyframes brick5{0%,56%{opacity:0;transform:translateY(-70px)}57%{opacity:1}64%{transform:translateY(0)}65.5%{transform:translateY(-4px)}67%,100%{opacity:1;transform:translateY(0)}}
-@media(prefers-reduced-motion:reduce){.truck .brick{animation:none}}
 
 .measure{font-size:12px}.measure summary{cursor:pointer;color:#a64300;font-weight:650}.measure label,.delivery{display:grid;gap:4px;margin-top:8px;font-weight:600}.measure input,.delivery select{width:100%;padding:8px;border:1px solid var(--line);border-radius:8px;font:inherit}.measure output{display:block;margin-top:8px;color:var(--muted)}
 
@@ -173,3 +171,6 @@ body[data-route=inicio] #home-view{display:flex;flex-direction:column}
 #home-view>.truck-road,#home-view>.offers,#home-view>.home-steps{order:2}
 }
 @media(max-width:490px){.film-copy h1{font-size:34px}.film-copy>p:not(.eyebrow){font-size:13px}.actions .whatsapp{display:none}}
+
+/* O caminhão anda mesmo com "reduzir movimento" ligado no aparelho (pedido do dono da loja). */
+@media(prefers-reduced-motion:reduce){.truck{animation:truck-drive 11s linear infinite!important}.truck .wheel{animation:truck-wheel .7s linear infinite!important}.truck .brick1{animation:brick1 11s linear infinite!important}.truck .brick2{animation:brick2 11s linear infinite!important}.truck .brick3{animation:brick3 11s linear infinite!important}.truck .brick4{animation:brick4 11s linear infinite!important}.truck .brick5{animation:brick5 11s linear infinite!important}}
