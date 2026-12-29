@@ -335,3 +335,4 @@
 .dash-ranking i{grid-column:1/-1;height:8px;border-radius:4px;background:#ff6a00}
 @media(max-width:700px){.dash-grid{grid-template-columns:1fr}}
 .local-workspace .dash>h2,.local-workspace .dash~h2{margin:22px 0 10px;font-size:18px;font-weight:700}.local-workspace .dash-panel h2{margin:0 0 10px;font-size:17px;font-weight:700}.dash-warning{margin:0 0 14px}
+.dash-more{margin-top:22px}.dash-more>summary{cursor:pointer;font-weight:700;padding:14px 16px;border:1px solid #d4dce3;border-radius:9px;background:#fff}@media(max-width:600px){.dash .local-page-title .local-inline{width:100%;display:grid;grid-template-columns:1fr}.dash .local-page-title button{justify-content:center}.dash-toolbar .local-inline{width:100%;display:grid;grid-template-columns:repeat(4,1fr)}}

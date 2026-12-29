@@ -605,14 +605,16 @@ export function LocalCommercePage({
         ))}
       </nav>
       <main className={view === "pdv" ? "local-main is-pos" : "local-main"}>
-        <div className="local-mode-note">
-          Produtos, pedidos e caixa são compartilhados entre as abas deste
-          navegador. Para compras de outros dispositivos e pagamento online,{" "}
-          <button onClick={() => onNavigate("/catalogo")}>
-            acesse a loja conectada
-          </button>
-          .
-        </div>
+        {view !== "resumo" && (
+          <div className="local-mode-note">
+            Produtos, pedidos e caixa são compartilhados entre as abas deste
+            navegador. Para compras de outros dispositivos e pagamento online,{" "}
+            <button onClick={() => onNavigate("/catalogo")}>
+              acesse a loja conectada
+            </button>
+            .
+          </div>
+        )}
         {notice && (
           <div role="status" className="local-notice">
             {notice}
@@ -1292,8 +1294,8 @@ export function LocalCommercePage({
         )}
         {view === "resumo" && (
           <>
-            <Dashboard data={data} onProducts={() => go("produtos")} />
-            <h2>Fechamentos de caixa</h2>
+            <Dashboard data={data} onProducts={() => go("produtos")}>
+              <h2>Fechamentos de caixa</h2>
             <div className="local-table-wrap">
               <table>
                 <thead>
@@ -1327,6 +1329,7 @@ export function LocalCommercePage({
                 </tbody>
               </table>
             </div>
+            </Dashboard>
           </>
         )}
         {view === "configuracoes" && (

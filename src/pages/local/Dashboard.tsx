@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { useState } from "react";
 import { Download, Package } from "lucide-react";
 import { available, type LocalData } from "../../local/commerce.ts";
@@ -117,7 +118,15 @@ function Ranking({ title, rows }: { title: string; rows: { label: string; cents:
   );
 }
 
-export function Dashboard({ data, onProducts }: { data: LocalData; onProducts: () => void }) {
+export function Dashboard({
+  data,
+  onProducts,
+  children,
+}: {
+  data: LocalData;
+  onProducts: () => void;
+  children?: ReactNode;
+}) {
   const [period, setPeriod] = useState<Period>("30d");
   const [sample, setSample] = useState(false);
   const source = sample ? sampleData(data, demoProducts) : data;
@@ -166,7 +175,7 @@ export function Dashboard({ data, onProducts }: { data: LocalData; onProducts: (
         </div>
         <label className="dash-sample">
           <input type="checkbox" checked={sample} onChange={(e) => setSample(e.target.checked)} />
-          Mostrar dados de exemplo (apresentação)
+          Mostrar exemplo
         </label>
       </div>
       {sample && (
@@ -176,12 +185,12 @@ export function Dashboard({ data, onProducts }: { data: LocalData; onProducts: (
       )}
       <div className="local-kpis">
         <article className="local-card">
-          <span>Faturamento</span>
+          <span>Total vendido</span>
           <strong>{formatBRL(current.revenueCents)}</strong>
           {change(current.revenueCents, previous?.revenueCents)}
         </article>
         <article className="local-card">
-          <span>Lucro bruto</span>
+          <span>Lucro</span>
           <strong>{current.profitCents === null ? "Sem custo" : formatBRL(current.profitCents)}</strong>
           {current.coverage < 0.999 ? (
             <small>Cadastre o custo dos produtos: {Math.round(current.coverage * 100)}% das vendas têm custo.</small>
@@ -195,15 +204,15 @@ export function Dashboard({ data, onProducts }: { data: LocalData; onProducts: (
           {change(current.count, previous?.count)}
         </article>
         <article className="local-card">
-          <span>Ticket médio</span>
+          <span>Média por venda</span>
           <strong>{formatBRL(current.ticketCents)}</strong>
           <small>{pending} pedido(s) pendente(s)</small>
         </article>
       </div>
       <section className="local-card dash-panel">
-        <h2>Faturamento por {view.monthly ? "mês" : "dia"}</h2>
+        <h2>Vendas por {view.monthly ? "mês" : "dia"}</h2>
         <p className="muted">
-          Maior valor: {formatBRL(current.revenueCents ? max : 0)}. Toque em uma barra para ver o valor.
+          Toque em uma barra para ver o valor.
         </p>
         <div className="dash-chart">
           {view.series.map((s) => (
@@ -223,11 +232,7 @@ export function Dashboard({ data, onProducts }: { data: LocalData; onProducts: (
           <span>{view.series.at(-1)?.label}</span>
         </div>
       </section>
-      <div className="dash-grid">
-        <Ranking title="Vendas por categoria" rows={view.categories} />
-        <Ranking title="Formas de pagamento" rows={view.payments} />
-      </div>
-      <h2>Produtos vendidos</h2>
+      <h2>Mais vendidos</h2>
       <div className="local-table-wrap">
         <table>
           <thead>
@@ -235,11 +240,11 @@ export function Dashboard({ data, onProducts }: { data: LocalData; onProducts: (
               <th>Produto</th>
               <th>Quantidade</th>
               <th>Valor vendido</th>
-              <th>Lucro bruto</th>
+              <th>Lucro</th>
             </tr>
           </thead>
           <tbody>
-            {view.products.slice(0, 10).map((p) => (
+            {view.products.slice(0, 5).map((p) => (
               <tr key={p.sku}>
                 <td>
                   <strong>{p.name}</strong>
@@ -262,7 +267,13 @@ export function Dashboard({ data, onProducts }: { data: LocalData; onProducts: (
           </tbody>
         </table>
       </div>
-      {view.products.length > 10 && <p className="muted">A planilha traz todos os produtos vendidos.</p>}
+      {view.products.length > 5 && <p className="muted">A planilha traz todos os produtos vendidos.</p>}
+      <details className="dash-more">
+        <summary>Ver mais detalhes</summary>
+      <div className="dash-grid">
+        <Ranking title="Vendas por categoria" rows={view.categories} />
+        <Ranking title="Formas de pagamento" rows={view.payments} />
+      </div>
       <h2>Últimas vendas</h2>
       <div className="local-table-wrap">
         <table>
@@ -292,6 +303,8 @@ export function Dashboard({ data, onProducts }: { data: LocalData; onProducts: (
           <p>{low.slice(0, 8).map((p) => `${p.name} (${formatQtyBR(p.stock)} ${p.unit})`).join(" · ")}</p>
         </>
       )}
+        {children}
+      </details>
     </div>
   );
 }
