@@ -13,6 +13,7 @@ import {
   LayoutDashboard,
   Download,
   RefreshCw,
+  Upload,
   LogOut,
   ArrowLeft,
 } from "lucide-react";
@@ -30,6 +31,9 @@ import {
   type LocalProduct,
 } from "../../local/commerce.ts";
 import { Dashboard } from "./Dashboard.tsx";
+import { buildXlsx } from "../../utils/xlsx.ts";
+import { readXlsx } from "../../utils/readXlsx.ts";
+import { parseProducts, templateSheets } from "../../local/productSheet.ts";
 import { demoDetails, demoProducts } from "../../local/demoCatalog.ts";
 import { lineTotalCents } from "../../../shared/commerce.ts";
 import {
@@ -194,6 +198,36 @@ export function LocalCommercePage({
       busyRef.current = false;
       setBusy(false);
     }
+  };
+
+  const sheetInput = useRef<HTMLInputElement>(null);
+  const downloadTemplate = () => {
+    const categories = [...new Set(data.products.map((p) => p.category))].sort();
+    const url = URL.createObjectURL(new Blob([buildXlsx(templateSheets(categories))]));
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "modelo-produtos.xlsx";
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+  const importSheet = async (file: File) => {
+    let done = "";
+    await run(async () => {
+      if (file.size > 5 * 1024 * 1024) throw new Error("O arquivo passa de 5 MB.");
+      const sheets = await readXlsx(new Uint8Array(await file.arrayBuffer()));
+      const plan = parseProducts(sheets, repository.read());
+      if (plan.errors.length)
+        throw new Error("Nada foi importado. " + plan.errors.slice(0, 5).join(" "));
+      if (!plan.products.length) {
+        done = "Nenhuma mudança: os produtos da planilha já estão iguais.";
+        return;
+      }
+      if (!window.confirm(`Importar a planilha? Produtos novos: ${plan.added}. Atualizados: ${plan.updated}.`))
+        return;
+      repository.importSheetProducts(plan.products);
+      done = `Planilha importada. Produtos novos: ${plan.added}. Atualizados: ${plan.updated}.`;
+    });
+    if (done) setNotice(done);
   };
 
   useEffect(() => {
@@ -754,7 +788,7 @@ export function LocalCommercePage({
                 <h1>Produtos e estoque</h1>
                 <span>Os mesmos produtos aparecem na loja e no caixa.</span>
               </div>
-              <div className="local-inline">
+              <div className="local-inline local-actions">
                 {standalone && (
                   <button
                     disabled={busy}
@@ -768,6 +802,26 @@ export function LocalCommercePage({
                     Carregar catálogo de demonstração
                   </button>
                 )}
+                <button disabled={busy} onClick={downloadTemplate}>
+                  <Download size={17} />
+                  Baixar planilha modelo
+                </button>
+                <button disabled={busy} onClick={() => sheetInput.current?.click()}>
+                  <Upload size={17} />
+                  Importar planilha
+                </button>
+                <input
+                  ref={sheetInput}
+                  type="file"
+                  accept=".xlsx"
+                  hidden
+                  aria-label="Arquivo da planilha"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    e.target.value = "";
+                    if (file) importSheet(file);
+                  }}
+                />
                 <button disabled={busy} onClick={importCatalog}>
                   <RefreshCw size={17} />
                   Importar do sistema

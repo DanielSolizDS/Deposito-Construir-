@@ -545,6 +545,16 @@ export class LocalCommerce {
       return id;
     });
   }
+  importSheetProducts(products: LocalProduct[]) {
+    return this.commit("Produtos importados da planilha", (data) => {
+      for (const product of products) {
+        const index = data.products.findIndex((p) => p.id === product.id);
+        if (index < 0) data.products.push(product);
+        else data.products[index] = product;
+      }
+      return products.length;
+    });
+  }
   loadDemoCatalog(products: LocalProduct[]) {
     return this.commit("Catálogo de demonstração carregado", (data) => {
       const skus = new Set(data.products.map((product) => product.sku.toUpperCase()));
